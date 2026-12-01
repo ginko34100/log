@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>한자 탭 카드</title>
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* Layout: one full-height column. Header (음 progress + settings), one big tappable card, footer (back + count). Settings is a full-screen sheet. */
+:root {
+  --bg: #000000;
+  --surface: #0e0e0e;
+  --line: #262626;
+  --fg: #efece6;
+  --muted: #8f8c86;
+  --accent: #9cc5b0;
+  --accent-dim: #1f2d27;
+  --red: #ff4a4a;
+  --red-dim: #2a1010;
+  --font-han: "Noto Serif KR", "Noto Serif CJK KR", "Source Han Serif K", "Batang", "Songti SC", "MS Mincho", serif;
+  --font-ui: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: 16px;
+  line-height: 1.5;
+  padding-block: 12px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  overflow: hidden;
+}
+button { font: inherit; color: inherit; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app { height: 100%; display: flex; flex-direction: column; gap: 10px; max-width: 640px; margin: 0 auto; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.chip { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
+.chip b { font-weight: 500; font-variant-numeric: tabular-nums; margin-left: 4px; }
+.chip.on { color: var(--red); border-color: var(--red); background: var(--red-dim); }
+.gear { flex: none; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-size: 0.95rem; }
+
+.bar { height: 2px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.bar > i { display: block; height: 100%; width: 0; background: var(--accent); }
+
+.stage {
+  position: relative; overflow: visible;
+  flex: 1; min-height: 0; width: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  background: none; border: 0; cursor: pointer; text-align: center;
+  -webkit-tap-highlight-color: transparent; user-select: none;
+}
+.han { font-family: var(--font-han); font-weight: 500; font-size: clamp(6.5rem, 42vw, 14rem); line-height: 1.05; }
+.mean { font-size: clamp(1.7rem, 7vw, 2.4rem); font-weight: 500; transition: opacity 0.15s; }
+.mean.off { opacity: 0; }
+.hun { color: var(--fg); }
+.eum { color: var(--red); margin-left: 0.25em; }
+.meta { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 1.6em; color: var(--muted); font-size: 0.9rem; flex-wrap: wrap; }
+.badge { padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.8rem; }
+.hint { color: var(--muted); font-size: 0.85rem; min-height: 1.4em; }
+
+/* hit effects: the old glyph is cloned, cut along a jagged crack and thrown apart */
+.shard { position: absolute; margin: 0; pointer-events: none; will-change: transform, opacity; }
+.crack { position: absolute; pointer-events: none; overflow: visible; }
+.crack polyline { fill: none; stroke: var(--red); stroke-width: 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 5px var(--red)); }
+.ring { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border: 3px solid var(--red); border-radius: 50%; pointer-events: none; }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.prev { min-height: 44px; min-width: 88px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
+.count { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* settings sheet */
+.sheet {
+  position: fixed; inset: 0; z-index: 20; background: var(--bg); overflow-y: auto;
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.sheet-in { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sheet-head h1 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+.close { min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent-dim); color: var(--accent); cursor: pointer; }
+.explain { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.tabs { display: flex; gap: 8px; }
+.tab { flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
+.tab[aria-selected="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.tool { min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-size: 0.9rem; }
+.rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.row { display: grid; grid-template-columns: 1.8rem 2.8rem minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.row.now { border-color: var(--accent); }
+.rn { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; text-align: right; }
+.rc { font-family: var(--font-han); font-size: 1.9rem; line-height: 1.1; text-align: center; }
+.rm { min-width: 0; font-size: 0.95rem; }
+.rm small { display: block; color: var(--muted); font-size: 0.78rem; }
+.rb { display: flex; gap: 4px; }
+.mv { width: 40px; min-height: 40px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; font-size: 0.95rem; }
+.mv:disabled { opacity: 0.3; cursor: default; }
+.opt { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; }
+.opt input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+.danger { min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
+.danger.arm { border-color: #c98a8a; color: #e0a8a8; }
+
+@media (prefers-reduced-motion: reduce) { .mean { transition: none; } }
+</style>
+
+<style>[hidden]{display:none!important}</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="chips" id="chips"></div>
+    <button class="gear" id="openSheet" type="button">순서 설정</button>
+  </div>
+  <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
+
+  <button class="stage" id="stage" type="button" aria-live="polite">
+    <div class="han" id="han"></div>
+    <div class="mean" id="mean"><span class="hun" id="hun"></span><span class="eum" id="eum"></span></div>
+    <div class="meta"><span class="badge" id="badge"></span><span id="note"></span></div>
+    <div class="hint" id="hint"></div>
+  </button>
+
+  <div class="foot">
+    <button class="prev" id="prev" type="button">이전 글자</button>
+    <div class="count" id="count"></div>
+  </div>
+</div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-in">
+    <div class="sheet-head">
+      <h1>순서 설정</h1>
+      <button class="close" id="closeSheet" type="button">닫기</button>
+    </div>
+    <p class="explain">음은 가, 각, 간 순서로 고정입니다. 아래에서 음을 고른 다음, 그 음 안에서 글자 순서를 ▲ ▼ 버튼으로 바꾸세요.</p>
+    <p class="explain" id="syncStat"></p>
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="tools">
+      <button class="tool" type="button" data-tool="low">급수 낮은 것부터</button>
+      <button class="tool" type="button" data-tool="high">급수 높은 것부터</button>
+      <button class="tool" type="button" data-tool="shuffle">무작위 섞기</button>
+      <button class="tool" type="button" data-tool="reverse">거꾸로</button>
+      <button class="tool" type="button" data-tool="default">처음 순서로</button>
+    </div>
+    <ol class="rows" id="rows"></ol>
+    <label class="opt" for="hideToggle">
+      <input type="checkbox" id="hideToggle">
+      <span>훈음을 가리고 시작 (탭 한 번 더 하면 훈음이 나옵니다)</span>
+    </label>
+    <button class="danger" id="resetAll" type="button">모든 음의 순서를 처음으로 되돌리기</button>
+  </div>
+</div>
+
+<script>
+/* 데이터 출처: 1급 신습한자(1급 새로 추가 글자)는 두 곳(Daum 카페 급수별 목록, 펴늬 플래시카드)에서 일치 확인.
+   그 아래 급수는 Daum 카페 목록 한 곳 기준. 훈은 해당 목록 표기를 따름. */
+var DATA = [
+  /* 가 */
+  {s:'가',c:'歌',h:'노래',g:'7급'},{s:'가',c:'家',h:'집',g:'7급'},
+  {s:'가',c:'可',h:'옳을',g:'5급'},{s:'가',c:'加',h:'더할',g:'5급'},{s:'가',c:'價',h:'값',g:'5급'},
+  {s:'가',c:'街',h:'거리',g:'4급Ⅱ'},{s:'가',c:'假',h:'거짓',g:'4급Ⅱ'},
+  {s:'가',c:'暇',h:'틈/겨를',g:'4급'},
+  {s:'가',c:'佳',h:'아름다울',g:'3급Ⅱ'},
+  {s:'가',c:'架',h:'시렁',g:'3급'},
+  {s:'가',c:'柯',h:'가지',g:'2급'},{s:'가',c:'軻',h:'수레',g:'2급',n:'사람 이름으로도 씀'},
+  {s:'가',c:'伽',h:'절',g:'2급'},{s:'가',c:'迦',h:'부처 이름',g:'2급'},
+  {s:'가',c:'賈',h:'성(姓)',g:'2급',n:'다른 음: 고(장사 고)'},
+  {s:'가',c:'嘉',h:'아름다울',g:'1급'},{s:'가',c:'呵',h:'꾸짖을',g:'1급'},{s:'가',c:'嫁',h:'시집갈',g:'1급'},
+  {s:'가',c:'稼',h:'심을',g:'1급'},{s:'가',c:'苛',h:'가혹할',g:'1급'},{s:'가',c:'袈',h:'가사(袈裟)',g:'1급'},
+  {s:'가',c:'駕',h:'멍에',g:'1급'},{s:'가',c:'哥',h:'성(姓)',g:'1급'},
+  /* 각 */
+  {s:'각',c:'各',h:'각각',g:'6급'},{s:'각',c:'角',h:'뿔',g:'6급'},
+  {s:'각',c:'刻',h:'새길',g:'4급'},{s:'각',c:'覺',h:'깨달을',g:'4급'},
+  {s:'각',c:'閣',h:'집',g:'3급Ⅱ'},{s:'각',c:'脚',h:'다리',g:'3급Ⅱ'},
+  {s:'각',c:'却',h:'물리칠',g:'3급'},
+  {s:'각',c:'珏',h:'쌍옥',g:'2급'},
+  {s:'각',c:'恪',h:'삼갈',g:'1급'},{s:'각',c:'殼',h:'껍질',g:'1급'},
+  /* 간 */
+  {s:'간',c:'間',h:'사이',g:'7급'},
+  {s:'간',c:'干',h:'방패',g:'4급'},{s:'간',c:'看',h:'볼',g:'4급'},{s:'간',c:'簡',h:'대쪽',g:'4급'},
+  {s:'간',c:'刊',h:'간행할',g:'3급Ⅱ'},{s:'간',c:'肝',h:'간',g:'3급Ⅱ'},{s:'간',c:'幹',h:'줄기',g:'3급Ⅱ'},
+  {s:'간',c:'懇',h:'간절할',g:'3급Ⅱ'},
+  {s:'간',c:'姦',h:'간음할',g:'3급',n:'간사할 간으로도 씀'},
+  {s:'간',c:'杆',h:'몽둥이',g:'2급'},{s:'간',c:'艮',h:'괘 이름',g:'2급',n:'어긋날 간으로도 씀'},
+  {s:'간',c:'奸',h:'간사할',g:'1급'},{s:'간',c:'墾',h:'개간할',g:'1급'},{s:'간',c:'澗',h:'산골물',g:'1급'},
+  {s:'간',c:'癎',h:'간질',g:'1급'},{s:'간',c:'竿',h:'낚싯대',g:'1급'},{s:'간',c:'艱',h:'어려울',g:'1급'},
+  {s:'간',c:'諫',h:'간할',g:'1급'},{s:'간',c:'揀',h:'가릴',g:'1급'}
+];
+
+var SOUNDS = ['가','각','간'];
+var RANK = {'7급':1,'6급':2,'5급':3,'4급Ⅱ':4,'4급':5,'3급Ⅱ':6,'3급':7,'2급':8,'1급':9};
+var KEY = 'hanja-gagakgan-v1';
+var BY = {};
+DATA.forEach(function (d) { BY[d.c] = d; });
+
+var order = {};
+var pos = 0;
+var hide = false;
+var revealed = true;
+var tab = '가';
+var armed = false;
+
+function $(id) { return document.getElementById(id); }
+function defOrder(s) { return DATA.filter(function (d) { return d.s === s; }).map(function (d) { return d.c; }); }
+function seq() { var out = []; SOUNDS.forEach(function (s) { out = out.concat(order[s]); }); return out; }
+
+/* 서버 동기화 설정 (Supabase). 두 값을 채우면 모든 기기가 같은 순서를 씁니다. 비워 두면 이 기기에만 저장됩니다. */
+var SUPABASE_URL = 'https://dhdckvgtjhaoggerrntd.supabase.co';   /* 예: https://abcdefgh.supabase.co */
+var SUPABASE_KEY = 'sb_publishable_92zKAqImH6WRPNF-zWTUgA_AYEdI-P9';   /* anon 또는 publishable 키 */
+var SYNC_ID = 'main';
+var syncOn = !!(SUPABASE_URL && SUPABASE_KEY);
+var localT = 0;
+var pushTimer = null;
+
+function setStat(msg) { $('syncStat').textContent = msg; }
+
+function applySaved(saved, withCur) {
+  SOUNDS.forEach(function (s) {
+    var base = defOrder(s), list = [];
+    if (saved && saved.order && Array.isArray(saved.order[s])) {
+      saved.order[s].forEach(function (c) { if (base.indexOf(c) > -1 && list.indexOf(c) < 0) list.push(c); });
+    }
+    base.forEach(function (c) { if (list.indexOf(c) < 0) list.push(c); });
+    order[s] = list;
+  });
+  if (saved) {
+    if (typeof saved.hide === 'boolean') hide = saved.hide;
+    if (withCur && typeof saved.cur === 'string') { var i = seq().indexOf(saved.cur); if (i > -1) pos = i; }
+  }
+}
+function load() {
+  var saved = null;
+  try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { saved = null; }
+  if (saved && typeof saved.t === 'number') localT = saved.t;
+  applySaved(saved, true);
+}
+/* save(true)는 순서나 설정이 바뀐 경우, save()는 글자만 넘긴 경우. 글자 위치는 기기마다 따로 기억합니다. */
+function save(sync) {
+  if (sync) localT = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify({ order: order, hide: hide, cur: seq()[pos], t: localT })); } catch (e) {}
+  if (sync && syncOn) { clearTimeout(pushTimer); setStat('서버에 저장 중...'); pushTimer = setTimeout(pushNow, 700); }
+}
+function hdrs(json) {
+  var h = { apikey: SUPABASE_KEY };
+  if (SUPABASE_KEY.indexOf('eyJ') === 0) h.Authorization = 'Bearer ' + SUPABASE_KEY;
+  if (json) { h['Content-Type'] = 'application/json'; h.Prefer = 'resolution=merge-duplicates,return=minimal'; }
+  return h;
+}
+function pushNow() {
+  if (!syncOn) return;
+  fetch(SUPABASE_URL + '/rest/v1/hanja_state?on_conflict=id', {
+    method: 'POST', headers: hdrs(true),
+    body: JSON.stringify([{ id: SYNC_ID, data: { order: order, hide: hide, t: localT }, updated_at: new Date().toISOString() }])
+  }).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    setStat('서버에 저장됨. 다른 기기에서도 같은 순서로 열립니다');
+  }).catch(function () {
+    setStat('서버 저장 실패. 이 기기에는 저장됐습니다. 인터넷 연결과 설정을 확인하세요');
+  });
+}
+function pull() {
+  if (!syncOn) return;
+  fetch(SUPABASE_URL + '/rest/v1/hanja_state?id=eq.' + encodeURIComponent(SYNC_ID) + '&select=data', { headers: hdrs(false) })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (rows) {
+      var remote = rows && rows[0] && rows[0].data, rt = remote && typeof remote.t === 'number' ? remote.t : 0;
+      if (remote && rt > localT) {
+        var cur = seq()[pos];
+        applySaved(remote, false);
+        localT = rt;
+        pos = Math.max(0, seq().indexOf(cur));
+        save(false);
+        render();
+        if (!$('sheet').hidden) renderSheet();
+        setStat('서버의 순서를 불러왔습니다');
+      } else if (localT > rt) {
+        pushNow();
+      } else {
+        setStat('서버와 같은 순서입니다');
+      }
+    })
+    .catch(function () { setStat('서버에 연결하지 못했습니다. 이 기기의 순서를 보여주는 중입니다'); });
+}
+
+function applyMeaning() {
+  var last = pos === seq().length - 1;
+  $('mean').className = 'mean' + (hide && !revealed ? ' off' : '');
+  if (hide && !revealed) $('hint').textContent = '오른쪽 탭: 훈음 보기 · 왼쪽 탭: 이전';
+  else if (last) $('hint').textContent = '마지막 글자입니다 · 왼쪽 탭: 이전 · 오른쪽 탭: 처음으로';
+  else $('hint').textContent = '왼쪽 탭: 이전 · 오른쪽 탭: 다음';
+}
+
+function render() {
+  var list = seq(), n = list.length, d = BY[list[pos]];
+  $('han').textContent = d.c;
+  $('hun').textContent = d.h;
+  $('eum').textContent = d.s;
+  $('badge').textContent = d.g;
+  $('note').textContent = d.n || '';
+  revealed = !hide;
+  applyMeaning();
+  var html = '', start = 0;
+  SOUNDS.forEach(function (s) {
+    var len = order[s].length, on = pos >= start && pos < start + len;
+    html += '<span class="chip' + (on ? ' on' : '') + '">' + s + '<b>' + (on ? (pos - start + 1) + '/' + len : len + '자') + '</b></span>';
+    start += len;
+  });
+  $('chips').innerHTML = html;
+  $('count').textContent = '전체 ' + (pos + 1) + ' / ' + n;
+  $('barFill').style.width = ((pos + 1) / n * 100) + '%';
+}
+
+var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+var UPPER = 'polygon(0 0,100% 0,100% 46%,74% 58%,55% 44%,38% 56%,22% 40%,0 48%)';
+var LOWER = 'polygon(0 48%,22% 40%,38% 56%,55% 44%,74% 58%,100% 46%,100% 100%,0 100%)';
+
+/* dir 1 = next, -1 = previous. Call before render() so the old glyph is still on screen. */
+function burst(dir) {
+  if (reduceMotion) return;
+  var stage = $('stage'), han = $('han');
+  var sr = stage.getBoundingClientRect(), hr = han.getBoundingClientRect();
+  if (!hr.width || !hr.height) return;
+  var x = hr.left - sr.left, y = hr.top - sr.top;
+  function place(el) {
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+    el.style.width = hr.width + 'px'; el.style.height = hr.height + 'px';
+  }
+  function shard(clip, dx, dy, rot) {
+    var el = han.cloneNode(true);
+    el.removeAttribute('id');
+    el.className = 'han shard';
+    place(el);
+    el.style.clipPath = clip;
+    el.style.webkitClipPath = clip;
+    stage.appendChild(el);
+    var a = el.animate([
+      { transform: 'translate(0px,0px) rotate(0deg)', opacity: 1 },
+      { transform: 'translate(' + dx * 0.2 + 'px,' + dy * 0.2 + 'px) rotate(' + rot * 0.25 + 'deg)', opacity: 1, offset: 0.16 },
+      { transform: 'translate(' + dx + 'px,' + dy + 'px) rotate(' + rot + 'deg)', opacity: 0 }
+    ], { duration: 420, easing: 'cubic-bezier(.15,.75,.3,1)', fill: 'forwards' });
+    a.onfinish = function () { el.remove(); };
+  }
+  shard(UPPER, -dir * 26, -46, -dir * 9);
+  shard(LOWER, dir * 26, 54, dir * 8);
+
+  var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('class', 'crack');
+  place(svg);
+  var pl = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  pl.setAttribute('points', '0,48 22,40 38,56 55,44 74,58 100,46');
+  svg.appendChild(pl);
+  stage.appendChild(svg);
+  var c = svg.animate([{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
+  c.onfinish = function () { svg.remove(); };
+
+  var ring = document.createElement('div');
+  ring.className = 'ring';
+  ring.style.left = (x + hr.width / 2) + 'px';
+  ring.style.top = (y + hr.height / 2) + 'px';
+  stage.appendChild(ring);
+  var r = ring.animate([
+    { transform: 'scale(0.35)', opacity: 0.9 },
+    { transform: 'scale(2.2)', opacity: 0 }
+  ], { duration: 380, easing: 'ease-out', fill: 'forwards' });
+  r.onfinish = function () { ring.remove(); };
+
+  stage.animate([
+    { transform: 'translate(0,0)' }, { transform: 'translate(' + (-4 * dir) + 'px,2px)' },
+    { transform: 'translate(' + (4 * dir) + 'px,-2px)' }, { transform: 'translate(' + (-2 * dir) + 'px,1px)' },
+    { transform: 'translate(0,0)' }
+  ], { duration: 150 });
+}
+function pop() {
+  if (reduceMotion) return;
+  $('han').animate([
+    { transform: 'scale(0.8)', opacity: 0.2 },
+    { transform: 'scale(1.05)', opacity: 1, offset: 0.6 },
+    { transform: 'scale(1)', opacity: 1 }
+  ], { duration: 200, easing: 'ease-out' });
+}
+
+function tap() {
+  if (hide && !revealed) { revealed = true; applyMeaning(); return; }
+  burst(1);
+  pos = (pos + 1) % seq().length;
+  save(); render(); pop();
+}
+function back() {
+  var n = seq().length;
+  burst(-1);
+  pos = (pos - 1 + n) % n;
+  save(); render(); pop();
+}
+
+function soundOfPos() {
+  var start = 0;
+  for (var i = 0; i < SOUNDS.length; i++) {
+    var len = order[SOUNDS[i]].length;
+    if (pos < start + len) return SOUNDS[i];
+    start += len;
+  }
+  return SOUNDS[0];
+}
+
+function mutate(fn) {
+  var cur = seq()[pos];
+  fn();
+  pos = Math.max(0, seq().indexOf(cur));
+  save(true); render(); renderSheet();
+}
+
+function renderSheet() {
+  var tabsHtml = '';
+  SOUNDS.forEach(function (s) {
+    tabsHtml += '<button class="tab" type="button" role="tab" data-tab="' + s + '" aria-selected="' + (s === tab) + '">' + s + ' (' + order[s].length + '자)</button>';
+  });
+  $('tabs').innerHTML = tabsHtml;
+  var curChar = seq()[pos], list = order[tab], html = '';
+  list.forEach(function (c, i) {
+    var d = BY[c];
+    html += '<li class="row' + (c === curChar ? ' now' : '') + '">' +
+      '<span class="rn">' + (i + 1) + '</span>' +
+      '<span class="rc">' + d.c + '</span>' +
+      '<span class="rm">' + d.h + ' ' + d.s + '<small>' + d.g + '</small></span>' +
+      '<span class="rb">' +
+      '<button class="mv" type="button" data-act="up" data-c="' + c + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="' + d.c + ' 위로">▲</button>' +
+      '<button class="mv" type="button" data-act="down" data-c="' + c + '"' + (i === list.length - 1 ? ' disabled' : '') + ' aria-label="' + d.c + ' 아래로">▼</button>' +
+      '<button class="mv" type="button" data-act="top" data-c="' + c + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="' + d.c + ' 맨 앞으로">맨앞</button>' +
+      '</span></li>';
+  });
+  $('rows').innerHTML = html;
+  $('hideToggle').checked = hide;
+  armed = false;
+  $('resetAll').className = 'danger';
+  $('resetAll').textContent = '모든 음의 순서를 처음으로 되돌리기';
+}
+
+function openSheet() {
+  tab = soundOfPos();
+  renderSheet();
+  $('sheet').hidden = false;
+  $('sheet').scrollTop = 0;
+}
+function closeSheet() { $('sheet').hidden = true; $('stage').focus(); }
+
+$('stage').addEventListener('click', function (e) {
+  if (e.detail === 0) { tap(); return; }
+  var r = this.getBoundingClientRect();
+  if (e.clientX - r.left < r.width / 2) back(); else tap();
+});
+$('prev').addEventListener('click', back);
+$('openSheet').addEventListener('click', openSheet);
+$('closeSheet').addEventListener('click', closeSheet);
+
+$('tabs').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-tab]');
+  if (!b) return;
+  tab = b.getAttribute('data-tab');
+  renderSheet();
+});
+
+$('rows').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  var c = b.getAttribute('data-c'), act = b.getAttribute('data-act');
+  mutate(function () {
+    var list = order[tab], i = list.indexOf(c);
+    if (i < 0) return;
+    list.splice(i, 1);
+    if (act === 'up') list.splice(Math.max(0, i - 1), 0, c);
+    else if (act === 'down') list.splice(Math.min(list.length, i + 1), 0, c);
+    else list.unshift(c);
+  });
+});
+
+document.querySelector('.tools').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-tool]');
+  if (!b) return;
+  var t = b.getAttribute('data-tool');
+  mutate(function () {
+    var list = order[tab];
+    if (t === 'low') list.sort(function (a, b2) { return RANK[BY[a].g] - RANK[BY[b2].g]; });
+    else if (t === 'high') list.sort(function (a, b2) { return RANK[BY[b2].g] - RANK[BY[a].g]; });
+    else if (t === 'reverse') list.reverse();
+    else if (t === 'default') order[tab] = defOrder(tab);
+    else if (t === 'shuffle') {
+      for (var i = list.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = list[i]; list[i] = list[j]; list[j] = tmp;
+      }
+    }
+  });
+});
+
+$('hideToggle').addEventListener('change', function (e) {
+  hide = e.target.checked;
+  save(true); render();
+});
+
+$('resetAll').addEventListener('click', function () {
+  if (!armed) {
+    armed = true;
+    $('resetAll').className = 'danger arm';
+    $('resetAll').textContent = '한 번 더 누르면 되돌립니다';
+    return;
+  }
+  mutate(function () { SOUNDS.forEach(function (s) { order[s] = defOrder(s); }); });
+});
+
+document.addEventListener('keydown', function (e) {
+  if (!$('sheet').hidden) { if (e.key === 'Escape') closeSheet(); return; }
+  if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { if (document.activeElement && document.activeElement.id === 'stage') return; e.preventDefault(); tap(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); back(); }
+});
+
+load();
+render();
+setStat(syncOn ? '서버와 동기화 중...' : '동기화 꺼짐: 이 기기에만 저장됩니다');
+pull();
+document.addEventListener('visibilitychange', function () { if (!document.hidden) pull(); });
+</script>
+
+</body>
+</html>
