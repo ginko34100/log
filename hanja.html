@@ -1,6 +1,10 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>한자 탭 카드</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
 /* Layout: one full-height column. Header (음 progress + settings), one big tappable card, footer (back + count). Settings is a full-screen sheet. */
@@ -12,6 +16,8 @@
   --muted: #8f8c86;
   --accent: #9cc5b0;
   --accent-dim: #1f2d27;
+  --red: #ff4a4a;
+  --red-dim: #2a1010;
   --font-han: "Noto Serif KR", "Noto Serif CJK KR", "Source Han Serif K", "Batang", "Songti SC", "MS Mincho", serif;
   --font-ui: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   color-scheme: dark;
@@ -39,13 +45,14 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .chip { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
 .chip b { font-weight: 500; font-variant-numeric: tabular-nums; margin-left: 4px; }
-.chip.on { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
+.chip.on { color: var(--red); border-color: var(--red); background: var(--red-dim); }
 .gear { flex: none; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-size: 0.95rem; }
 
 .bar { height: 2px; background: var(--line); border-radius: 2px; overflow: hidden; }
 .bar > i { display: block; height: 100%; width: 0; background: var(--accent); }
 
 .stage {
+  position: relative; overflow: visible;
   flex: 1; min-height: 0; width: 100%;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
   background: none; border: 0; cursor: pointer; text-align: center;
@@ -55,11 +62,16 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mean { font-size: clamp(1.7rem, 7vw, 2.4rem); font-weight: 500; transition: opacity 0.15s; }
 .mean.off { opacity: 0; }
 .hun { color: var(--fg); }
-.eum { color: var(--accent); margin-left: 0.25em; }
+.eum { color: var(--red); margin-left: 0.25em; }
 .meta { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 1.6em; color: var(--muted); font-size: 0.9rem; flex-wrap: wrap; }
 .badge { padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.8rem; }
 .hint { color: var(--muted); font-size: 0.85rem; min-height: 1.4em; }
 
+/* hit effects: the old glyph is cloned, cut along a jagged crack and thrown apart */
+.shard { position: absolute; margin: 0; pointer-events: none; will-change: transform, opacity; }
+.crack { position: absolute; pointer-events: none; overflow: visible; }
+.crack polyline { fill: none; stroke: var(--red); stroke-width: 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 5px var(--red)); }
+.ring { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border: 3px solid var(--red); border-radius: 50%; pointer-events: none; }
 .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .prev { min-height: 44px; min-width: 88px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
 .count { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -100,6 +112,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .mean { transition: none; } }
 </style>
 
+<style>[hidden]{display:none!important}</style>
+</head>
+<body>
 <div class="app">
   <div class="top">
     <div class="chips" id="chips"></div>
@@ -127,6 +142,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       <button class="close" id="closeSheet" type="button">닫기</button>
     </div>
     <p class="explain">음은 가, 각, 간 순서로 고정입니다. 아래에서 음을 고른 다음, 그 음 안에서 글자 순서를 ▲ ▼ 버튼으로 바꾸세요.</p>
+    <p class="explain" id="syncStat"></p>
     <div class="tabs" id="tabs" role="tablist"></div>
     <div class="tools">
       <button class="tool" type="button" data-tool="low">급수 낮은 것부터</button>
@@ -197,9 +213,17 @@ function $(id) { return document.getElementById(id); }
 function defOrder(s) { return DATA.filter(function (d) { return d.s === s; }).map(function (d) { return d.c; }); }
 function seq() { var out = []; SOUNDS.forEach(function (s) { out = out.concat(order[s]); }); return out; }
 
-function load() {
-  var saved = null;
-  try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { saved = null; }
+/* 서버 동기화 설정 (Supabase). 두 값을 채우면 모든 기기가 같은 순서를 씁니다. 비워 두면 이 기기에만 저장됩니다. */
+var SUPABASE_URL = '';   /* 예: https://abcdefgh.supabase.co */
+var SUPABASE_KEY = '';   /* anon 또는 publishable 키 */
+var SYNC_ID = 'main';
+var syncOn = !!(SUPABASE_URL && SUPABASE_KEY);
+var localT = 0;
+var pushTimer = null;
+
+function setStat(msg) { $('syncStat').textContent = msg; }
+
+function applySaved(saved, withCur) {
   SOUNDS.forEach(function (s) {
     var base = defOrder(s), list = [];
     if (saved && saved.order && Array.isArray(saved.order[s])) {
@@ -210,11 +234,61 @@ function load() {
   });
   if (saved) {
     if (typeof saved.hide === 'boolean') hide = saved.hide;
-    if (typeof saved.cur === 'string') { var i = seq().indexOf(saved.cur); if (i > -1) pos = i; }
+    if (withCur && typeof saved.cur === 'string') { var i = seq().indexOf(saved.cur); if (i > -1) pos = i; }
   }
 }
-function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ order: order, hide: hide, cur: seq()[pos] })); } catch (e) {}
+function load() {
+  var saved = null;
+  try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { saved = null; }
+  if (saved && typeof saved.t === 'number') localT = saved.t;
+  applySaved(saved, true);
+}
+/* save(true)는 순서나 설정이 바뀐 경우, save()는 글자만 넘긴 경우. 글자 위치는 기기마다 따로 기억합니다. */
+function save(sync) {
+  if (sync) localT = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify({ order: order, hide: hide, cur: seq()[pos], t: localT })); } catch (e) {}
+  if (sync && syncOn) { clearTimeout(pushTimer); setStat('서버에 저장 중...'); pushTimer = setTimeout(pushNow, 700); }
+}
+function hdrs(json) {
+  var h = { apikey: SUPABASE_KEY };
+  if (SUPABASE_KEY.indexOf('eyJ') === 0) h.Authorization = 'Bearer ' + SUPABASE_KEY;
+  if (json) { h['Content-Type'] = 'application/json'; h.Prefer = 'resolution=merge-duplicates,return=minimal'; }
+  return h;
+}
+function pushNow() {
+  if (!syncOn) return;
+  fetch(SUPABASE_URL + '/rest/v1/hanja_state?on_conflict=id', {
+    method: 'POST', headers: hdrs(true),
+    body: JSON.stringify([{ id: SYNC_ID, data: { order: order, hide: hide, t: localT }, updated_at: new Date().toISOString() }])
+  }).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    setStat('서버에 저장됨. 다른 기기에서도 같은 순서로 열립니다');
+  }).catch(function () {
+    setStat('서버 저장 실패. 이 기기에는 저장됐습니다. 인터넷 연결과 설정을 확인하세요');
+  });
+}
+function pull() {
+  if (!syncOn) return;
+  fetch(SUPABASE_URL + '/rest/v1/hanja_state?id=eq.' + encodeURIComponent(SYNC_ID) + '&select=data', { headers: hdrs(false) })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (rows) {
+      var remote = rows && rows[0] && rows[0].data, rt = remote && typeof remote.t === 'number' ? remote.t : 0;
+      if (remote && rt > localT) {
+        var cur = seq()[pos];
+        applySaved(remote, false);
+        localT = rt;
+        pos = Math.max(0, seq().indexOf(cur));
+        save(false);
+        render();
+        if (!$('sheet').hidden) renderSheet();
+        setStat('서버의 순서를 불러왔습니다');
+      } else if (localT > rt) {
+        pushNow();
+      } else {
+        setStat('서버와 같은 순서입니다');
+      }
+    })
+    .catch(function () { setStat('서버에 연결하지 못했습니다. 이 기기의 순서를 보여주는 중입니다'); });
 }
 
 function applyMeaning() {
@@ -245,15 +319,88 @@ function render() {
   $('barFill').style.width = ((pos + 1) / n * 100) + '%';
 }
 
+var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+var UPPER = 'polygon(0 0,100% 0,100% 46%,74% 58%,55% 44%,38% 56%,22% 40%,0 48%)';
+var LOWER = 'polygon(0 48%,22% 40%,38% 56%,55% 44%,74% 58%,100% 46%,100% 100%,0 100%)';
+
+/* dir 1 = next, -1 = previous. Call before render() so the old glyph is still on screen. */
+function burst(dir) {
+  if (reduceMotion) return;
+  var stage = $('stage'), han = $('han');
+  var sr = stage.getBoundingClientRect(), hr = han.getBoundingClientRect();
+  if (!hr.width || !hr.height) return;
+  var x = hr.left - sr.left, y = hr.top - sr.top;
+  function place(el) {
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+    el.style.width = hr.width + 'px'; el.style.height = hr.height + 'px';
+  }
+  function shard(clip, dx, dy, rot) {
+    var el = han.cloneNode(true);
+    el.removeAttribute('id');
+    el.className = 'han shard';
+    place(el);
+    el.style.clipPath = clip;
+    el.style.webkitClipPath = clip;
+    stage.appendChild(el);
+    var a = el.animate([
+      { transform: 'translate(0px,0px) rotate(0deg)', opacity: 1 },
+      { transform: 'translate(' + dx * 0.2 + 'px,' + dy * 0.2 + 'px) rotate(' + rot * 0.25 + 'deg)', opacity: 1, offset: 0.16 },
+      { transform: 'translate(' + dx + 'px,' + dy + 'px) rotate(' + rot + 'deg)', opacity: 0 }
+    ], { duration: 420, easing: 'cubic-bezier(.15,.75,.3,1)', fill: 'forwards' });
+    a.onfinish = function () { el.remove(); };
+  }
+  shard(UPPER, -dir * 26, -46, -dir * 9);
+  shard(LOWER, dir * 26, 54, dir * 8);
+
+  var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('class', 'crack');
+  place(svg);
+  var pl = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  pl.setAttribute('points', '0,48 22,40 38,56 55,44 74,58 100,46');
+  svg.appendChild(pl);
+  stage.appendChild(svg);
+  var c = svg.animate([{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
+  c.onfinish = function () { svg.remove(); };
+
+  var ring = document.createElement('div');
+  ring.className = 'ring';
+  ring.style.left = (x + hr.width / 2) + 'px';
+  ring.style.top = (y + hr.height / 2) + 'px';
+  stage.appendChild(ring);
+  var r = ring.animate([
+    { transform: 'scale(0.35)', opacity: 0.9 },
+    { transform: 'scale(2.2)', opacity: 0 }
+  ], { duration: 380, easing: 'ease-out', fill: 'forwards' });
+  r.onfinish = function () { ring.remove(); };
+
+  stage.animate([
+    { transform: 'translate(0,0)' }, { transform: 'translate(' + (-4 * dir) + 'px,2px)' },
+    { transform: 'translate(' + (4 * dir) + 'px,-2px)' }, { transform: 'translate(' + (-2 * dir) + 'px,1px)' },
+    { transform: 'translate(0,0)' }
+  ], { duration: 150 });
+}
+function pop() {
+  if (reduceMotion) return;
+  $('han').animate([
+    { transform: 'scale(0.8)', opacity: 0.2 },
+    { transform: 'scale(1.05)', opacity: 1, offset: 0.6 },
+    { transform: 'scale(1)', opacity: 1 }
+  ], { duration: 200, easing: 'ease-out' });
+}
+
 function tap() {
   if (hide && !revealed) { revealed = true; applyMeaning(); return; }
+  burst(1);
   pos = (pos + 1) % seq().length;
-  save(); render();
+  save(); render(); pop();
 }
 function back() {
   var n = seq().length;
+  burst(-1);
   pos = (pos - 1 + n) % n;
-  save(); render();
+  save(); render(); pop();
 }
 
 function soundOfPos() {
@@ -270,7 +417,7 @@ function mutate(fn) {
   var cur = seq()[pos];
   fn();
   pos = Math.max(0, seq().indexOf(cur));
-  save(); render(); renderSheet();
+  save(true); render(); renderSheet();
 }
 
 function renderSheet() {
@@ -358,7 +505,7 @@ document.querySelector('.tools').addEventListener('click', function (e) {
 
 $('hideToggle').addEventListener('change', function (e) {
   hide = e.target.checked;
-  save(); render();
+  save(true); render();
 });
 
 $('resetAll').addEventListener('click', function () {
@@ -379,6 +526,10 @@ document.addEventListener('keydown', function (e) {
 
 load();
 render();
+setStat(syncOn ? '서버와 동기화 중...' : '동기화 꺼짐: 이 기기에만 저장됩니다');
+pull();
+document.addEventListener('visibilitychange', function () { if (!document.hidden) pull(); });
 </script>
 
-</body></html>
+</body>
+</html>
