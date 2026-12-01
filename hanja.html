@@ -95,15 +95,16 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .tool { min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-size: 0.9rem; }
 .rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.row { display: grid; grid-template-columns: 1.8rem 2.8rem minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.row { position: relative; display: grid; grid-template-columns: 1.8rem 2.8rem minmax(0, 1fr) 52px; align-items: center; gap: 8px; padding: 4px 4px 4px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); transition: transform 0.14s ease, box-shadow 0.14s ease; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .row.now { border-color: var(--accent); }
 .rn { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; text-align: right; }
 .rc { font-family: var(--font-han); font-size: 1.9rem; line-height: 1.1; text-align: center; }
 .rm { min-width: 0; font-size: 0.95rem; }
 .rm small { display: block; color: var(--muted); font-size: 0.78rem; }
-.rb { display: flex; gap: 4px; }
-.mv { width: 40px; min-height: 40px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; font-size: 0.95rem; }
-.mv:disabled { opacity: 0.3; cursor: default; }
+/* drag handle: touch-action none lets a finger drag the row instead of scrolling the sheet */
+.grip { width: 52px; min-height: 48px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 1.7rem; line-height: 1; cursor: grab; touch-action: none; }
+.grip:active, .row.dragging .grip { cursor: grabbing; color: var(--red); }
+.row.dragging { z-index: 5; transition: none; border-color: var(--red); background: #171717; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.75); }
 .opt { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; }
 .opt input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
 .danger { min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
@@ -141,7 +142,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       <h1>순서 설정</h1>
       <button class="close" id="closeSheet" type="button">닫기</button>
     </div>
-    <p class="explain">음은 가, 각, 간 순서로 고정입니다. 아래에서 음을 고른 다음, 그 음 안에서 글자 순서를 ▲ ▼ 버튼으로 바꾸세요.</p>
+    <p class="explain">음은 가, 각, 간 순서로 고정입니다. 아래에서 음을 고른 다음, 오른쪽 ≡ 손잡이를 잡고 끌어서 순서를 바꾸세요. 화면 위나 아래 끝으로 끌면 자동으로 스크롤됩니다.</p>
     <p class="explain" id="syncStat"></p>
     <div class="tabs" id="tabs" role="tablist"></div>
     <div class="tools">
@@ -214,8 +215,8 @@ function defOrder(s) { return DATA.filter(function (d) { return d.s === s; }).ma
 function seq() { var out = []; SOUNDS.forEach(function (s) { out = out.concat(order[s]); }); return out; }
 
 /* 서버 동기화 설정 (Supabase). 두 값을 채우면 모든 기기가 같은 순서를 씁니다. 비워 두면 이 기기에만 저장됩니다. */
-var SUPABASE_URL = '';   /* 예: https://abcdefgh.supabase.co */
-var SUPABASE_KEY = '';   /* anon 또는 publishable 키 */
+var SUPABASE_URL = 'https://dhdckvgtjhaoggerrntd.supabase.co';   /* 예: https://abcdefgh.supabase.co */
+var SUPABASE_KEY = 'sb_publishable_92zKAqImH6WRPNF-zWTUgA_AYEdI-P9';   /* anon 또는 publishable 키 */
 var SYNC_ID = 'main';
 var syncOn = !!(SUPABASE_URL && SUPABASE_KEY);
 var localT = 0;
@@ -429,15 +430,12 @@ function renderSheet() {
   var curChar = seq()[pos], list = order[tab], html = '';
   list.forEach(function (c, i) {
     var d = BY[c];
-    html += '<li class="row' + (c === curChar ? ' now' : '') + '">' +
+    html += '<li class="row' + (c === curChar ? ' now' : '') + '" data-c="' + c + '">' +
       '<span class="rn">' + (i + 1) + '</span>' +
       '<span class="rc">' + d.c + '</span>' +
       '<span class="rm">' + d.h + ' ' + d.s + '<small>' + d.g + '</small></span>' +
-      '<span class="rb">' +
-      '<button class="mv" type="button" data-act="up" data-c="' + c + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="' + d.c + ' 위로">▲</button>' +
-      '<button class="mv" type="button" data-act="down" data-c="' + c + '"' + (i === list.length - 1 ? ' disabled' : '') + ' aria-label="' + d.c + ' 아래로">▼</button>' +
-      '<button class="mv" type="button" data-act="top" data-c="' + c + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="' + d.c + ' 맨 앞으로">맨앞</button>' +
-      '</span></li>';
+      '<button class="grip" type="button" data-c="' + c + '" aria-label="' + d.c + ' 순서 바꾸기. 끌어서 옮기거나 위아래 화살표 키를 누르세요">≡</button>' +
+      '</li>';
   });
   $('rows').innerHTML = html;
   $('hideToggle').checked = hide;
@@ -470,18 +468,95 @@ $('tabs').addEventListener('click', function (e) {
   renderSheet();
 });
 
-$('rows').addEventListener('click', function (e) {
-  var b = e.target.closest('[data-act]');
-  if (!b || b.disabled) return;
-  var c = b.getAttribute('data-c'), act = b.getAttribute('data-act');
+/* drag to reorder: the grabbed row follows the pointer, the rows it passes slide out of the way */
+var drag = null;
+
+function dragUpdate() {
+  var d = drag;
+  if (!d) return;
+  var sheet = $('sheet');
+  var off = (d.y - d.startY) + (sheet.scrollTop - d.startScroll);
+  d.li.style.transform = 'translateY(' + off + 'px) scale(1.02)';
+  var center = d.centers[d.idx] + off, n = 0, i;
+  for (i = 0; i < d.lis.length; i++) { if (i !== d.idx && d.centers[i] < center) n++; }
+  d.newIdx = n;
+  for (i = 0; i < d.lis.length; i++) {
+    if (i === d.idx) continue;
+    var s = 0;
+    if (d.idx < d.newIdx && i > d.idx && i <= d.newIdx) s = -d.step;
+    else if (d.idx > d.newIdx && i >= d.newIdx && i < d.idx) s = d.step;
+    d.lis[i].style.transform = s ? 'translateY(' + s + 'px)' : '';
+  }
+}
+function dragTick() {
+  var d = drag;
+  if (!d) return;
+  var sheet = $('sheet'), edge = 90, vh = window.innerHeight;
+  if (d.y < edge) sheet.scrollTop -= Math.min(22, (edge - d.y) / 4 + 2);
+  else if (d.y > vh - edge) sheet.scrollTop += Math.min(22, (d.y - (vh - edge)) / 4 + 2);
+  dragUpdate();
+  d.raf = requestAnimationFrame(dragTick);
+}
+function dragMove(e) {
+  if (!drag || e.pointerId !== drag.pid) return;
+  drag.y = e.clientY;
+  dragUpdate();
+}
+function dragEnd(e) {
+  var d = drag;
+  if (!d || e.pointerId !== d.pid) return;
+  drag = null;
+  cancelAnimationFrame(d.raf);
+  document.removeEventListener('pointermove', dragMove);
+  document.removeEventListener('pointerup', dragEnd);
+  document.removeEventListener('pointercancel', dragEnd);
+  d.lis.forEach(function (el) { el.style.transform = ''; });
+  d.li.classList.remove('dragging');
+  if (e.type === 'pointerup' && d.newIdx !== d.idx) {
+    var c = d.li.getAttribute('data-c');
+    mutate(function () {
+      var list = order[tab], i = list.indexOf(c);
+      if (i < 0) return;
+      list.splice(i, 1);
+      list.splice(d.newIdx, 0, c);
+    });
+  }
+}
+$('rows').addEventListener('pointerdown', function (e) {
+  var g = e.target.closest('.grip');
+  if (!g || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  e.preventDefault();
+  var li = g.closest('.row'), sheet = $('sheet');
+  var lis = Array.prototype.slice.call($('rows').children);
+  var gap = parseFloat(getComputedStyle($('rows')).rowGap) || 6;
+  drag = {
+    pid: e.pointerId, li: li, lis: lis, idx: lis.indexOf(li), newIdx: lis.indexOf(li),
+    centers: lis.map(function (el) { var r = el.getBoundingClientRect(); return r.top + r.height / 2 + sheet.scrollTop; }),
+    step: li.getBoundingClientRect().height + gap,
+    startY: e.clientY, y: e.clientY, startScroll: sheet.scrollTop, raf: 0
+  };
+  li.classList.add('dragging');
+  try { g.setPointerCapture(e.pointerId); } catch (err) {}
+  document.addEventListener('pointermove', dragMove);
+  document.addEventListener('pointerup', dragEnd);
+  document.addEventListener('pointercancel', dragEnd);
+  drag.raf = requestAnimationFrame(dragTick);
+  dragUpdate();
+});
+/* keyboard fallback: focus the handle, then press the up or down arrow */
+$('rows').addEventListener('keydown', function (e) {
+  var g = e.target.closest && e.target.closest('.grip');
+  if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  e.preventDefault();
+  var c = g.getAttribute('data-c'), dir = e.key === 'ArrowUp' ? -1 : 1;
   mutate(function () {
-    var list = order[tab], i = list.indexOf(c);
-    if (i < 0) return;
+    var list = order[tab], i = list.indexOf(c), j = i + dir;
+    if (i < 0 || j < 0 || j >= list.length) return;
     list.splice(i, 1);
-    if (act === 'up') list.splice(Math.max(0, i - 1), 0, c);
-    else if (act === 'down') list.splice(Math.min(list.length, i + 1), 0, c);
-    else list.unshift(c);
+    list.splice(j, 0, c);
   });
+  var ng = $('rows').querySelector('.grip[data-c="' + c + '"]');
+  if (ng) ng.focus();
 });
 
 document.querySelector('.tools').addEventListener('click', function (e) {
