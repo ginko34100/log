@@ -1,12 +1,6 @@
-<!doctype html>
-<html lang="ko">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>한자 탭 카드</title>
-<link rel="icon" type="image/png" href="/icon.png">
-<link rel="apple-touch-icon" href="/icon.png">
-
+<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
 /* Layout: one full-height column. Header (음 progress + settings), one big tappable card, footer (back + count). Settings is a full-screen sheet. */
@@ -44,8 +38,11 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .app { height: 100%; display: flex; flex-direction: column; gap: 10px; max-width: 640px; margin: 0 auto; }
 
 .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.chips { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
-.chip { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
+.chips { position: relative; display: flex; gap: 8px; flex-wrap: nowrap; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chips .chip { flex: none; }
+.chip { min-height: 40px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 0.9rem; white-space: nowrap; cursor: pointer; transition: border-color 0.15s, color 0.15s; }
+.chip.nudge { border-color: var(--red); color: var(--red); }
 .chip b { font-weight: 500; font-variant-numeric: tabular-nums; margin-left: 4px; }
 .chip.on { color: var(--red); border-color: var(--red); background: var(--red-dim); }
 .gear { flex: none; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-size: 0.95rem; }
@@ -67,13 +64,11 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .eum { color: var(--red); margin-left: 0.25em; }
 .meta { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 1.6em; color: var(--muted); font-size: 0.9rem; flex-wrap: wrap; }
 .badge { padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.8rem; }
-.hint { color: var(--muted); font-size: 0.85rem; min-height: 1.4em; }
 
 /* hit effects: the old glyph is cloned, cut along a jagged crack and thrown apart */
 .shard { position: absolute; margin: 0; pointer-events: none; will-change: transform, opacity; }
 .ring { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border: 3px solid var(--red); border-radius: 50%; pointer-events: none; }
-.foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.prev { min-height: 44px; min-width: 88px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
+.foot { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .count { color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* settings sheet */
@@ -89,8 +84,10 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sheet-head h1 { margin: 0; font-size: 1.15rem; font-weight: 700; }
 .close { min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent-dim); color: var(--accent); cursor: pointer; }
 .explain { margin: 0; color: var(--muted); font-size: 0.9rem; }
-.tabs { display: flex; gap: 8px; }
-.tab { flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
+.explain:empty { display: none; }
+#syncStat { color: var(--red); }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.tab { flex: 1 0 22%; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
 .tab[aria-selected="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
 .tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .tool { min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-size: 0.9rem; }
@@ -113,9 +110,6 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .mean { transition: none; } }
 </style>
 
-<style>[hidden]{display:none!important}</style>
-</head>
-<body>
 <div class="app">
   <div class="top">
     <div class="chips" id="chips"></div>
@@ -127,11 +121,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     <div class="han" id="han"></div>
     <div class="mean" id="mean"><span class="hun" id="hun"></span><span class="eum" id="eum"></span></div>
     <div class="meta"><span class="badge" id="badge"></span><span id="note"></span></div>
-    <div class="hint" id="hint"></div>
   </button>
 
   <div class="foot">
-    <button class="prev" id="prev" type="button">이전 글자</button>
     <div class="count" id="count"></div>
   </div>
 </div>
@@ -142,7 +134,6 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       <h1>순서 설정</h1>
       <button class="close" id="closeSheet" type="button">닫기</button>
     </div>
-    <p class="explain">음은 가, 각, 간 순서로 고정입니다. 아래에서 음을 고른 다음, 오른쪽 ≡ 손잡이를 잡고 끌어서 순서를 바꾸세요. 화면 위나 아래 끝으로 끌면 자동으로 스크롤됩니다.</p>
     <p class="explain" id="syncStat"></p>
     <div class="tabs" id="tabs" role="tablist"></div>
     <div class="tools">
@@ -155,50 +146,66 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     <ol class="rows" id="rows"></ol>
     <label class="opt" for="hideToggle">
       <input type="checkbox" id="hideToggle">
-      <span>훈음을 가리고 시작 (탭 한 번 더 하면 훈음이 나옵니다)</span>
+      <span>훈음 가리기</span>
     </label>
-    <button class="danger" id="resetAll" type="button">모든 음의 순서를 처음으로 되돌리기</button>
+    <button class="danger" id="resetAll" type="button">모든 순서 초기화</button>
   </div>
 </div>
 
 <script>
-/* 데이터 출처: 1급 신습한자(1급 새로 추가 글자)는 두 곳(Daum 카페 급수별 목록, 펴늬 플래시카드)에서 일치 확인.
-   그 아래 급수는 Daum 카페 목록 한 곳 기준. 훈은 해당 목록 표기를 따름. */
+/* 데이터 출처: 한국어문회 급수별 한자 CSV (github.com/rycont/hanja-grade-dataset, 공식 Xls를 변환한 자료). 급수 표기와 훈은 이 자료를 따름. */
 var DATA = [
   /* 가 */
-  {s:'가',c:'歌',h:'노래',g:'7급'},{s:'가',c:'家',h:'집',g:'7급'},
-  {s:'가',c:'可',h:'옳을',g:'5급'},{s:'가',c:'加',h:'더할',g:'5급'},{s:'가',c:'價',h:'값',g:'5급'},
-  {s:'가',c:'街',h:'거리',g:'4급Ⅱ'},{s:'가',c:'假',h:'거짓',g:'4급Ⅱ'},
-  {s:'가',c:'暇',h:'틈/겨를',g:'4급'},
-  {s:'가',c:'佳',h:'아름다울',g:'3급Ⅱ'},
-  {s:'가',c:'架',h:'시렁',g:'3급'},
-  {s:'가',c:'柯',h:'가지',g:'2급'},{s:'가',c:'軻',h:'수레',g:'2급',n:'사람 이름으로도 씀'},
-  {s:'가',c:'伽',h:'절',g:'2급'},{s:'가',c:'迦',h:'부처 이름',g:'2급'},
-  {s:'가',c:'賈',h:'성(姓)',g:'2급',n:'다른 음: 고(장사 고)'},
+  {s:'가',c:'家',h:'집',g:'7급Ⅱ'},{s:'가',c:'歌',h:'노래',g:'7급'},{s:'가',c:'價',h:'값',g:'5급Ⅱ'},
+  {s:'가',c:'加',h:'더할',g:'5급'},{s:'가',c:'可',h:'옳을',g:'5급'},{s:'가',c:'假',h:'거짓',g:'4급Ⅱ'},
+  {s:'가',c:'街',h:'거리',g:'4급Ⅱ'},{s:'가',c:'暇',h:'틈/겨를',g:'4급'},{s:'가',c:'佳',h:'아름다울',g:'3급Ⅱ'},
+  {s:'가',c:'架',h:'시렁',g:'3급Ⅱ'},{s:'가',c:'柯',h:'가지',g:'2급'},{s:'가',c:'賈',h:'성(姓)',g:'2급',n:'다른 음: 고(장사 고)'},
+  {s:'가',c:'軻',h:'수레/사람이름',g:'2급'},{s:'가',c:'迦',h:'부처이름',g:'2급'},{s:'가',c:'伽',h:'절',g:'2급'},
   {s:'가',c:'嘉',h:'아름다울',g:'1급'},{s:'가',c:'呵',h:'꾸짖을',g:'1급'},{s:'가',c:'嫁',h:'시집갈',g:'1급'},
   {s:'가',c:'稼',h:'심을',g:'1급'},{s:'가',c:'苛',h:'가혹할',g:'1급'},{s:'가',c:'袈',h:'가사(袈裟)',g:'1급'},
   {s:'가',c:'駕',h:'멍에',g:'1급'},{s:'가',c:'哥',h:'성(姓)',g:'1급'},
   /* 각 */
-  {s:'각',c:'各',h:'각각',g:'6급'},{s:'각',c:'角',h:'뿔',g:'6급'},
-  {s:'각',c:'刻',h:'새길',g:'4급'},{s:'각',c:'覺',h:'깨달을',g:'4급'},
-  {s:'각',c:'閣',h:'집',g:'3급Ⅱ'},{s:'각',c:'脚',h:'다리',g:'3급Ⅱ'},
-  {s:'각',c:'却',h:'물리칠',g:'3급'},
-  {s:'각',c:'珏',h:'쌍옥',g:'2급'},
-  {s:'각',c:'恪',h:'삼갈',g:'1급'},{s:'각',c:'殼',h:'껍질',g:'1급'},
+  {s:'각',c:'各',h:'각각',g:'6급Ⅱ'},{s:'각',c:'角',h:'뿔',g:'6급Ⅱ'},{s:'각',c:'刻',h:'새길',g:'4급'},
+  {s:'각',c:'覺',h:'깨달을',g:'4급'},{s:'각',c:'脚',h:'다리',g:'3급Ⅱ'},{s:'각',c:'閣',h:'집',g:'3급Ⅱ'},
+  {s:'각',c:'却',h:'물리칠',g:'3급'},{s:'각',c:'珏',h:'쌍옥',g:'2급'},{s:'각',c:'恪',h:'삼갈',g:'1급'},
+  {s:'각',c:'殼',h:'껍질',g:'1급'},
   /* 간 */
-  {s:'간',c:'間',h:'사이',g:'7급'},
-  {s:'간',c:'干',h:'방패',g:'4급'},{s:'간',c:'看',h:'볼',g:'4급'},{s:'간',c:'簡',h:'대쪽',g:'4급'},
-  {s:'간',c:'刊',h:'간행할',g:'3급Ⅱ'},{s:'간',c:'肝',h:'간',g:'3급Ⅱ'},{s:'간',c:'幹',h:'줄기',g:'3급Ⅱ'},
-  {s:'간',c:'懇',h:'간절할',g:'3급Ⅱ'},
-  {s:'간',c:'姦',h:'간음할',g:'3급',n:'간사할 간으로도 씀'},
-  {s:'간',c:'杆',h:'몽둥이',g:'2급'},{s:'간',c:'艮',h:'괘 이름',g:'2급',n:'어긋날 간으로도 씀'},
-  {s:'간',c:'奸',h:'간사할',g:'1급'},{s:'간',c:'墾',h:'개간할',g:'1급'},{s:'간',c:'澗',h:'산골물',g:'1급'},
-  {s:'간',c:'癎',h:'간질',g:'1급'},{s:'간',c:'竿',h:'낚싯대',g:'1급'},{s:'간',c:'艱',h:'어려울',g:'1급'},
-  {s:'간',c:'諫',h:'간할',g:'1급'},{s:'간',c:'揀',h:'가릴',g:'1급'}
+  {s:'간',c:'間',h:'사이',g:'7급Ⅱ'},{s:'간',c:'簡',h:'대쪽/간략할',g:'4급'},{s:'간',c:'看',h:'볼',g:'4급'},
+  {s:'간',c:'干',h:'방패',g:'4급'},{s:'간',c:'刊',h:'새길',g:'3급Ⅱ'},{s:'간',c:'幹',h:'줄기',g:'3급Ⅱ'},
+  {s:'간',c:'懇',h:'간절할',g:'3급Ⅱ'},{s:'간',c:'肝',h:'간',g:'3급Ⅱ'},{s:'간',c:'姦',h:'간음할',g:'3급'},
+  {s:'간',c:'杆',h:'몽둥이',g:'2급'},{s:'간',c:'艮',h:'괘이름',g:'2급'},{s:'간',c:'奸',h:'간사할',g:'1급'},
+  {s:'간',c:'墾',h:'개간할',g:'1급'},{s:'간',c:'澗',h:'산골물',g:'1급'},{s:'간',c:'癎',h:'간질',g:'1급'},
+  {s:'간',c:'竿',h:'낚싯대',g:'1급'},{s:'간',c:'艱',h:'어려울',g:'1급'},{s:'간',c:'諫',h:'간할',g:'1급'},
+  {s:'간',c:'揀',h:'가릴',g:'1급'},
+  /* 갈 */
+  {s:'갈',c:'渴',h:'목마를',g:'3급'},{s:'갈',c:'葛',h:'칡',g:'2급'},{s:'갈',c:'鞨',h:'오랑캐이름',g:'2급'},
+  {s:'갈',c:'喝',h:'꾸짖을',g:'1급'},{s:'갈',c:'竭',h:'다할',g:'1급'},{s:'갈',c:'褐',h:'갈색/굵은베',g:'1급'},
+  /* 감 */
+  {s:'감',c:'感',h:'느낄',g:'6급'},{s:'감',c:'減',h:'덜',g:'4급Ⅱ'},{s:'감',c:'監',h:'볼',g:'4급Ⅱ'},
+  {s:'감',c:'甘',h:'달',g:'4급'},{s:'감',c:'敢',h:'감히/구태여',g:'4급'},{s:'감',c:'鑑',h:'거울',g:'3급Ⅱ'},
+  {s:'감',c:'憾',h:'섭섭할',g:'2급'},{s:'감',c:'堪',h:'견딜',g:'1급'},{s:'감',c:'柑',h:'귤',g:'1급'},
+  {s:'감',c:'疳',h:'감질',g:'1급'},{s:'감',c:'瞰',h:'굽어볼',g:'1급'},{s:'감',c:'紺',h:'감색/연보라',g:'1급'},
+  {s:'감',c:'勘',h:'헤아릴',g:'1급'},
+  /* 갑 */
+  {s:'갑',c:'甲',h:'갑옷',g:'4급'},{s:'갑',c:'鉀',h:'갑옷',g:'2급'},{s:'갑',c:'岬',h:'곶(串)',g:'2급'},
+  {s:'갑',c:'匣',h:'갑(匣)',g:'1급'},{s:'갑',c:'閘',h:'수문',g:'1급'},
+  /* 강 */
+  {s:'강',c:'江',h:'강',g:'7급Ⅱ'},{s:'강',c:'強',h:'강할',g:'6급'},{s:'강',c:'講',h:'욀',g:'4급Ⅱ'},
+  {s:'강',c:'康',h:'편안',g:'4급Ⅱ'},{s:'강',c:'降',h:'내릴',g:'4급',n:'다른 음: 항(항복할 항)'},{s:'강',c:'剛',h:'굳셀',g:'3급Ⅱ'},
+  {s:'강',c:'綱',h:'벼리',g:'3급Ⅱ'},{s:'강',c:'鋼',h:'강철',g:'3급Ⅱ'},{s:'강',c:'姜',h:'성(姓)',g:'2급'},
+  {s:'강',c:'崗',h:'언덕',g:'2급'},{s:'강',c:'疆',h:'지경',g:'2급'},{s:'강',c:'岡',h:'산등성이',g:'2급'},
+  {s:'강',c:'彊',h:'굳셀',g:'2급'},{s:'강',c:'腔',h:'속빌',g:'1급'},{s:'강',c:'慷',h:'슬플',g:'1급'},
+  {s:'강',c:'糠',h:'겨',g:'1급'},{s:'강',c:'薑',h:'생강',g:'1급'},
+  /* 개 */
+  {s:'개',c:'開',h:'열',g:'6급'},{s:'개',c:'改',h:'고칠',g:'5급'},{s:'개',c:'個',h:'낱',g:'4급Ⅱ'},
+  {s:'개',c:'槪',h:'대개',g:'3급Ⅱ'},{s:'개',c:'介',h:'낄',g:'3급Ⅱ'},{s:'개',c:'蓋',h:'덮을',g:'3급Ⅱ'},
+  {s:'개',c:'皆',h:'다[總]',g:'3급'},{s:'개',c:'慨',h:'슬퍼할',g:'3급'},{s:'개',c:'价',h:'클',g:'2급'},
+  {s:'개',c:'塏',h:'높은땅',g:'2급'},{s:'개',c:'愾',h:'성낼',g:'1급'},{s:'개',c:'漑',h:'물댈',g:'1급'},
+  {s:'개',c:'凱',h:'개선할',g:'1급'},{s:'개',c:'箇',h:'낱',g:'1급'},{s:'개',c:'芥',h:'겨자',g:'1급'}
 ];
 
-var SOUNDS = ['가','각','간'];
-var RANK = {'7급':1,'6급':2,'5급':3,'4급Ⅱ':4,'4급':5,'3급Ⅱ':6,'3급':7,'2급':8,'1급':9};
+var SOUNDS = ['가','각','간','갈','감','갑','강','개'];
+var RANK = {'8급':0,'7급Ⅱ':1,'7급':2,'6급Ⅱ':3,'6급':4,'5급Ⅱ':5,'5급':6,'4급Ⅱ':7,'4급':8,'3급Ⅱ':9,'3급':10,'2급':11,'1급':12};
 var KEY = 'hanja-gagakgan-v1';
 var BY = {};
 DATA.forEach(function (d) { BY[d.c] = d; });
@@ -215,8 +222,8 @@ function defOrder(s) { return DATA.filter(function (d) { return d.s === s; }).ma
 function seq() { var out = []; SOUNDS.forEach(function (s) { out = out.concat(order[s]); }); return out; }
 
 /* 서버 동기화 설정 (Supabase). 두 값을 채우면 모든 기기가 같은 순서를 씁니다. 비워 두면 이 기기에만 저장됩니다. */
-var SUPABASE_URL = 'https://dhdckvgtjhaoggerrntd.supabase.co';   /* 예: https://abcdefgh.supabase.co */
-var SUPABASE_KEY = 'sb_publishable_92zKAqImH6WRPNF-zWTUgA_AYEdI-P9';   /* anon 또는 publishable 키 */
+var SUPABASE_URL = '';   /* 예: https://abcdefgh.supabase.co */
+var SUPABASE_KEY = '';   /* anon 또는 publishable 키 */
 var SYNC_ID = 'main';
 var syncOn = !!(SUPABASE_URL && SUPABASE_KEY);
 var localT = 0;
@@ -248,7 +255,7 @@ function load() {
 function save(sync) {
   if (sync) localT = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify({ order: order, hide: hide, cur: seq()[pos], t: localT })); } catch (e) {}
-  if (sync && syncOn) { clearTimeout(pushTimer); setStat('서버에 저장 중...'); pushTimer = setTimeout(pushNow, 700); }
+  if (sync && syncOn) { clearTimeout(pushTimer); setStat(''); pushTimer = setTimeout(pushNow, 700); }
 }
 function hdrs(json) {
   var h = { apikey: SUPABASE_KEY };
@@ -263,9 +270,9 @@ function pushNow() {
     body: JSON.stringify([{ id: SYNC_ID, data: { order: order, hide: hide, t: localT }, updated_at: new Date().toISOString() }])
   }).then(function (r) {
     if (!r.ok) throw new Error(r.status);
-    setStat('서버에 저장됨. 다른 기기에서도 같은 순서로 열립니다');
+    setStat('');
   }).catch(function () {
-    setStat('서버 저장 실패. 이 기기에는 저장됐습니다. 인터넷 연결과 설정을 확인하세요');
+    setStat('서버 저장 실패. 이 기기에만 저장됐습니다');
   });
 }
 function pull() {
@@ -282,22 +289,18 @@ function pull() {
         save(false);
         render();
         if (!$('sheet').hidden) renderSheet();
-        setStat('서버의 순서를 불러왔습니다');
+        setStat('');
       } else if (localT > rt) {
         pushNow();
       } else {
-        setStat('서버와 같은 순서입니다');
+        setStat('');
       }
     })
-    .catch(function () { setStat('서버에 연결하지 못했습니다. 이 기기의 순서를 보여주는 중입니다'); });
+    .catch(function () { setStat('서버에 연결하지 못했습니다'); });
 }
 
 function applyMeaning() {
-  var last = pos === seq().length - 1;
   $('mean').className = 'mean' + (hide && !revealed ? ' off' : '');
-  if (hide && !revealed) $('hint').textContent = '오른쪽 탭: 훈음 보기 · 왼쪽 탭: 이전';
-  else if (last) $('hint').textContent = '마지막 글자입니다 · 왼쪽 탭: 이전 · 오른쪽 탭: 처음으로';
-  else $('hint').textContent = '왼쪽 탭: 이전 · 오른쪽 탭: 다음';
 }
 
 function render() {
@@ -312,11 +315,13 @@ function render() {
   var html = '', start = 0;
   SOUNDS.forEach(function (s) {
     var len = order[s].length, on = pos >= start && pos < start + len;
-    html += '<span class="chip' + (on ? ' on' : '') + '">' + s + '<b>' + (on ? (pos - start + 1) + '/' + len : len + '자') + '</b></span>';
+    html += '<button class="chip' + (on ? ' on' : '') + '" type="button" data-s="' + s + '">' + s + (on ? '<b>' + (pos - start + 1) + '/' + len + '</b>' : '') + '</button>';
     start += len;
   });
   $('chips').innerHTML = html;
-  $('count').textContent = '전체 ' + (pos + 1) + ' / ' + n;
+  var onChip = $('chips').querySelector('.on');
+  if (onChip) $('chips').scrollLeft = onChip.offsetLeft - ($('chips').clientWidth - onChip.offsetWidth) / 2;
+  $('count').textContent = (pos + 1) + ' / ' + n;
   $('barFill').style.width = ((pos + 1) / n * 100) + '%';
 }
 
@@ -379,14 +384,44 @@ function pop() {
   ], { duration: 200, easing: 'ease-out' });
 }
 
+/* Crossing from one 음 to the next (or back) needs a quick double tap; the first tap only nudges. */
+var edge = { dir: 0, t: 0 };
+function atEdge(dir) {
+  var start = 0;
+  for (var i = 0; i < SOUNDS.length; i++) {
+    var len = order[SOUNDS[i]].length;
+    if (pos >= start && pos < start + len) return dir === 1 ? pos === start + len - 1 : pos === start;
+    start += len;
+  }
+  return false;
+}
+function bump(dir) {
+  var target = (SOUNDS.indexOf(soundOfPos()) + dir + SOUNDS.length) % SOUNDS.length;
+  var chip = $('chips').querySelector('[data-s="' + SOUNDS[target] + '"]');
+  if (chip) { chip.classList.add('nudge'); setTimeout(function () { chip.classList.remove('nudge'); }, 650); }
+  if (!reduceMotion) $('han').animate([
+    { transform: 'translateX(0)' }, { transform: 'translateX(' + (16 * dir) + 'px)' }, { transform: 'translateX(0)' }
+  ], { duration: 170, easing: 'ease-out' });
+}
+function gate(dir) {
+  if (!atEdge(dir)) { edge.dir = 0; return true; }
+  var now = Date.now();
+  if (edge.dir === dir && now - edge.t < 600) { edge.dir = 0; return true; }
+  edge.dir = dir; edge.t = now;
+  bump(dir);
+  return false;
+}
+
 function tap() {
   if (hide && !revealed) { revealed = true; applyMeaning(); return; }
+  if (!gate(1)) return;
   burst(1);
   pos = (pos + 1) % seq().length;
   save(); render(); pop();
 }
 function back() {
   var n = seq().length;
+  if (!gate(-1)) return;
   burst(-1);
   pos = (pos - 1 + n) % n;
   save(); render(); pop();
@@ -429,7 +464,7 @@ function renderSheet() {
   $('hideToggle').checked = hide;
   armed = false;
   $('resetAll').className = 'danger';
-  $('resetAll').textContent = '모든 음의 순서를 처음으로 되돌리기';
+  $('resetAll').textContent = '모든 순서 초기화';
 }
 
 function openSheet() {
@@ -445,7 +480,18 @@ $('stage').addEventListener('click', function (e) {
   var r = this.getBoundingClientRect();
   if (e.clientX - r.left < r.width / 2) back(); else tap();
 });
-$('prev').addEventListener('click', back);
+$('chips').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-s]');
+  if (!b) return;
+  var s = b.getAttribute('data-s'), start = 0;
+  for (var i = 0; i < SOUNDS.length && SOUNDS[i] !== s; i++) start += order[SOUNDS[i]].length;
+  edge.dir = 0;
+  if (start === pos) return;
+  var dir = start > pos ? 1 : -1;
+  burst(dir);
+  pos = start;
+  save(); render(); pop();
+});
 $('openSheet').addEventListener('click', openSheet);
 $('closeSheet').addEventListener('click', closeSheet);
 
@@ -575,7 +621,7 @@ $('resetAll').addEventListener('click', function () {
   if (!armed) {
     armed = true;
     $('resetAll').className = 'danger arm';
-    $('resetAll').textContent = '한 번 더 누르면 되돌립니다';
+    $('resetAll').textContent = '한 번 더 누르면 초기화';
     return;
   }
   mutate(function () { SOUNDS.forEach(function (s) { order[s] = defOrder(s); }); });
@@ -589,10 +635,8 @@ document.addEventListener('keydown', function (e) {
 
 load();
 render();
-setStat(syncOn ? '서버와 동기화 중...' : '동기화 꺼짐: 이 기기에만 저장됩니다');
 pull();
 document.addEventListener('visibilitychange', function () { if (!document.hidden) pull(); });
 </script>
 
-</body>
-</html>
+</body></html>
