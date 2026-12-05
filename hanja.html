@@ -782,6 +782,16 @@ function answers(d) {
   });
   return out;
 }
+/* 한글 입력기는 마지막 글자를 '조합 중'으로 들고 있어서, 값만 비우면 다음 타자 때 그 글자가 다시 붙습니다.
+   입력창을 한 번 떼었다 붙여 조합을 끊고, 직후에 들어오는 잔여 입력은 지웁니다. */
+var ignoreUntil = 0;
+function resetInput() {
+  var el = $('ans');
+  ignoreUntil = Date.now() + 120;
+  el.blur();
+  el.value = '';
+  el.focus({ preventScroll: true });
+}
 function checkAns(final) {
   var v = norm($('ans').value);
   if (!v) return false;
@@ -791,6 +801,7 @@ function checkAns(final) {
     burst(1);
     pos = (pos + 1) % seq().length;
     save(); render(); pop();
+    resetInput();
     return true;
   }
   if (final) {
@@ -809,7 +820,11 @@ function setTest(on) {
   if (on) $('ans').focus({ preventScroll: true });
 }
 $('testBtn').addEventListener('click', function () { setTest(!testMode); });
-$('ans').addEventListener('input', function () { $('ans').classList.remove('bad'); checkAns(false); });
+$('ans').addEventListener('input', function () {
+  if (Date.now() < ignoreUntil) { $('ans').value = ''; return; }
+  $('ans').classList.remove('bad'); checkAns(false);
+});
+$('ans').addEventListener('compositionend', function () { if (Date.now() < ignoreUntil) $('ans').value = ''; });
 $('quiz').addEventListener('submit', function (e) { e.preventDefault(); checkAns(true); });
 $('showAns').addEventListener('mousedown', function (e) { e.preventDefault(); });
 $('showAns').addEventListener('click', function () { revealed = true; applyMeaning(); $('ans').focus(); });
