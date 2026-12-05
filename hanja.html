@@ -1,6 +1,12 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>한자 탭 카드</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="icon" type="image/png" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
 /* Layout: one full-height column. Header (음 progress + settings), one big tappable card, footer (back + count). Settings is a full-screen sheet. */
@@ -45,6 +51,10 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .chip.nudge { border-color: var(--red); color: var(--red); }
 .chip b { font-weight: 500; font-variant-numeric: tabular-nums; margin-left: 4px; }
 .chip.on { color: var(--red); border-color: var(--red); background: var(--red-dim); }
+.dot { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: #5a5a5a; vertical-align: 1px; }
+.dot.ok { background: #4ad37a; }
+.dot.busy { background: #e0b341; }
+.dot.err { background: var(--red); }
 .gear { flex: none; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-size: 0.95rem; }
 
 .bar { height: 2px; background: var(--line); border-radius: 2px; overflow: hidden; }
@@ -85,9 +95,12 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .close { min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent-dim); color: var(--accent); cursor: pointer; }
 .explain { margin: 0; color: var(--muted); font-size: 0.9rem; }
 .explain:empty { display: none; }
-#syncStat { color: var(--red); }
-.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
-.tab { flex: 1 0 22%; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
+#syncStat.ok { color: #4ad37a; }
+#syncStat.busy { color: #e0b341; }
+#syncStat.err { color: var(--red); }
+.tabs { position: relative; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { flex: none; padding: 0 16px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
 .tab[aria-selected="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
 .tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .tool { min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-size: 0.9rem; }
@@ -110,10 +123,13 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .mean { transition: none; } }
 </style>
 
+<style>[hidden]{display:none!important}</style>
+</head>
+<body>
 <div class="app">
   <div class="top">
     <div class="chips" id="chips"></div>
-    <button class="gear" id="openSheet" type="button">순서 설정</button>
+    <button class="gear" id="openSheet" type="button"><i class="dot off" id="syncDot"></i>순서 설정</button>
   </div>
   <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
 
@@ -201,10 +217,41 @@ var DATA = [
   {s:'개',c:'槪',h:'대개',g:'3급Ⅱ'},{s:'개',c:'介',h:'낄',g:'3급Ⅱ'},{s:'개',c:'蓋',h:'덮을',g:'3급Ⅱ'},
   {s:'개',c:'皆',h:'다[總]',g:'3급'},{s:'개',c:'慨',h:'슬퍼할',g:'3급'},{s:'개',c:'价',h:'클',g:'2급'},
   {s:'개',c:'塏',h:'높은땅',g:'2급'},{s:'개',c:'愾',h:'성낼',g:'1급'},{s:'개',c:'漑',h:'물댈',g:'1급'},
-  {s:'개',c:'凱',h:'개선할',g:'1급'},{s:'개',c:'箇',h:'낱',g:'1급'},{s:'개',c:'芥',h:'겨자',g:'1급'}
+  {s:'개',c:'凱',h:'개선할',g:'1급'},{s:'개',c:'箇',h:'낱',g:'1급'},{s:'개',c:'芥',h:'겨자',g:'1급'},
+  /* 객 */
+  {s:'객',c:'客',h:'손',g:'5급Ⅱ'},
+  /* 갱 */
+  {s:'갱',c:'坑',h:'구덩이',g:'2급'},{s:'갱',c:'羹',h:'국',g:'1급'},
+  /* 거 */
+  {s:'거',c:'車',h:'수레',g:'7급Ⅱ',n:'다른 음: 차(수레 차)'},{s:'거',c:'擧',h:'들',g:'5급'},{s:'거',c:'去',h:'갈',g:'5급'},
+  {s:'거',c:'拒',h:'막을',g:'4급'},{s:'거',c:'居',h:'살',g:'4급'},{s:'거',c:'據',h:'근거',g:'4급'},
+  {s:'거',c:'巨',h:'클',g:'4급'},{s:'거',c:'距',h:'상거(相距)할',g:'3급Ⅱ'},{s:'거',c:'醵',h:'추렴할',g:'1급',n:'다른 음: 갹(추렴할 갹)'},
+  {s:'거',c:'渠',h:'개천',g:'1급'},{s:'거',c:'倨',h:'거만할',g:'1급'},
+  /* 건 */
+  {s:'건',c:'件',h:'물건',g:'5급'},{s:'건',c:'建',h:'세울',g:'5급'},{s:'건',c:'健',h:'굳셀',g:'5급'},
+  {s:'건',c:'乾',h:'하늘/마를',g:'3급Ⅱ'},{s:'건',c:'鍵',h:'자물쇠/열쇠',g:'2급'},{s:'건',c:'巾',h:'수건',g:'1급'},
+  {s:'건',c:'腱',h:'힘줄',g:'1급'},{s:'건',c:'虔',h:'공경할',g:'1급'},
+  /* 걸 */
+  {s:'걸',c:'傑',h:'뛰어날',g:'4급'},{s:'걸',c:'乞',h:'빌',g:'3급'},{s:'걸',c:'桀',h:'하(夏)왕이름',g:'2급'},
+  {s:'걸',c:'杰',h:'뛰어날',g:'2급'},
+  /* 검 */
+  {s:'검',c:'檢',h:'검사할',g:'4급Ⅱ'},{s:'검',c:'儉',h:'검소할',g:'4급'},{s:'검',c:'劍',h:'칼',g:'3급Ⅱ'},
+  /* 겁 */
+  {s:'겁',c:'怯',h:'겁낼',g:'1급'},{s:'겁',c:'劫',h:'위협할',g:'1급'},
+  /* 게 */
+  {s:'게',c:'憩',h:'쉴',g:'2급'},{s:'게',c:'揭',h:'높이들[擧]/걸[掛]',g:'2급'},{s:'게',c:'偈',h:'불시(佛詩)',g:'1급'},
+  /* 격 */
+  {s:'격',c:'格',h:'격식',g:'5급Ⅱ'},{s:'격',c:'擊',h:'칠[打]',g:'4급'},{s:'격',c:'激',h:'격할',g:'4급'},
+  {s:'격',c:'隔',h:'사이뜰',g:'3급Ⅱ'},{s:'격',c:'檄',h:'격문(檄文)',g:'1급'},{s:'격',c:'膈',h:'가슴',g:'1급'},
+  {s:'격',c:'覡',h:'박수[男巫]',g:'1급'},
+  /* 견 */
+  {s:'견',c:'見',h:'볼',g:'5급Ⅱ',n:'다른 음: 현(뵈올 현)'},{s:'견',c:'堅',h:'굳을',g:'4급'},{s:'견',c:'犬',h:'개',g:'4급'},
+  {s:'견',c:'遣',h:'보낼',g:'3급'},{s:'견',c:'肩',h:'어깨',g:'3급'},{s:'견',c:'絹',h:'비단',g:'3급'},
+  {s:'견',c:'牽',h:'이끌/끌',g:'3급'},{s:'견',c:'甄',h:'질그릇',g:'2급'},{s:'견',c:'繭',h:'고치',g:'1급'},
+  {s:'견',c:'譴',h:'꾸짖을',g:'1급'},{s:'견',c:'鵑',h:'두견새',g:'1급'}
 ];
 
-var SOUNDS = ['가','각','간','갈','감','갑','강','개'];
+var SOUNDS = ['가','각','간','갈','감','갑','강','개','객','갱','거','건','걸','검','겁','게','격','견'];
 var RANK = {'8급':0,'7급Ⅱ':1,'7급':2,'6급Ⅱ':3,'6급':4,'5급Ⅱ':5,'5급':6,'4급Ⅱ':7,'4급':8,'3급Ⅱ':9,'3급':10,'2급':11,'1급':12};
 var KEY = 'hanja-gagakgan-v1';
 var BY = {};
@@ -222,14 +269,19 @@ function defOrder(s) { return DATA.filter(function (d) { return d.s === s; }).ma
 function seq() { var out = []; SOUNDS.forEach(function (s) { out = out.concat(order[s]); }); return out; }
 
 /* 서버 동기화 설정 (Supabase). 두 값을 채우면 모든 기기가 같은 순서를 씁니다. 비워 두면 이 기기에만 저장됩니다. */
-var SUPABASE_URL = '';   /* 예: https://abcdefgh.supabase.co */
-var SUPABASE_KEY = '';   /* anon 또는 publishable 키 */
+var SUPABASE_URL = 'https://dhdckvgtjhaoggerrntd.supabase.co';   /* 예: https://abcdefgh.supabase.co */
+var SUPABASE_KEY = 'sb_publishable_92zKAqImH6WRPNF-zWTUgA_AYEdI-P9';   /* anon 또는 publishable 키 */
 var SYNC_ID = 'main';
 var syncOn = !!(SUPABASE_URL && SUPABASE_KEY);
 var localT = 0;
 var pushTimer = null;
 
-function setStat(msg) { $('syncStat').textContent = msg; }
+/* state: off (no server set), busy, ok, err. Shown as a dot on the settings button and as a line in the settings sheet. */
+function setSync(state, msg) {
+  $('syncDot').className = 'dot ' + state;
+  $('syncStat').className = 'explain ' + state;
+  $('syncStat').textContent = msg;
+}
 
 function applySaved(saved, withCur) {
   SOUNDS.forEach(function (s) {
@@ -255,7 +307,7 @@ function load() {
 function save(sync) {
   if (sync) localT = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify({ order: order, hide: hide, cur: seq()[pos], t: localT })); } catch (e) {}
-  if (sync && syncOn) { clearTimeout(pushTimer); setStat(''); pushTimer = setTimeout(pushNow, 700); }
+  if (sync && syncOn) { clearTimeout(pushTimer); setSync('busy', '서버에 저장 중...'); pushTimer = setTimeout(pushNow, 700); }
 }
 function hdrs(json) {
   var h = { apikey: SUPABASE_KEY };
@@ -270,9 +322,9 @@ function pushNow() {
     body: JSON.stringify([{ id: SYNC_ID, data: { order: order, hide: hide, t: localT }, updated_at: new Date().toISOString() }])
   }).then(function (r) {
     if (!r.ok) throw new Error(r.status);
-    setStat('');
-  }).catch(function () {
-    setStat('서버 저장 실패. 이 기기에만 저장됐습니다');
+    setSync('ok', '서버에 저장됨');
+  }).catch(function (err) {
+    setSync('err', '서버 저장 실패 (' + (err && err.message ? err.message : '알 수 없음') + '). 이 기기에만 저장됐습니다');
   });
 }
 function pull() {
@@ -289,14 +341,14 @@ function pull() {
         save(false);
         render();
         if (!$('sheet').hidden) renderSheet();
-        setStat('');
+        setSync('ok', '서버에서 순서를 불러옴');
       } else if (localT > rt) {
         pushNow();
       } else {
-        setStat('');
+        setSync('ok', '서버와 같은 순서');
       }
     })
-    .catch(function () { setStat('서버에 연결하지 못했습니다'); });
+    .catch(function (err) { setSync('err', '서버에 연결하지 못했습니다 (' + (err && err.message ? err.message : '알 수 없음') + ')'); });
 }
 
 function applyMeaning() {
@@ -450,6 +502,8 @@ function renderSheet() {
     tabsHtml += '<button class="tab" type="button" role="tab" data-tab="' + s + '" aria-selected="' + (s === tab) + '">' + s + ' (' + order[s].length + '자)</button>';
   });
   $('tabs').innerHTML = tabsHtml;
+  var at = $('tabs').querySelector('[aria-selected="true"]');
+  if (at) $('tabs').scrollLeft = at.offsetLeft - ($('tabs').clientWidth - at.offsetWidth) / 2;
   var curChar = seq()[pos], list = order[tab], html = '';
   list.forEach(function (c, i) {
     var d = BY[c];
@@ -635,8 +689,10 @@ document.addEventListener('keydown', function (e) {
 
 load();
 render();
+setSync(syncOn ? 'busy' : 'off', syncOn ? '서버 확인 중...' : '동기화 꺼짐: 이 기기에만 저장됩니다');
 pull();
 document.addEventListener('visibilitychange', function () { if (!document.hidden) pull(); });
 </script>
 
-</body></html>
+</body>
+</html>
