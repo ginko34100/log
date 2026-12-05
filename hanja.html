@@ -57,6 +57,15 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dot.err { background: var(--red); }
 .gear { flex: none; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-size: 0.95rem; }
 
+.testbtn { flex: none; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-size: 0.95rem; color: var(--muted); }
+.testbtn[aria-pressed="true"] { border-color: var(--red); color: var(--red); background: var(--red-dim); }
+.quiz { display: flex; gap: 8px; align-items: stretch; }
+.quiz input { flex: 1; min-width: 0; min-height: 52px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit; font-size: 1.25rem; text-align: center; }
+.quiz input:focus { outline: none; border-color: var(--accent); }
+.quiz input.bad { border-color: var(--red); animation: shake 0.3s; }
+.quiz button { flex: none; min-height: 52px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-size: 0.95rem; color: var(--muted); }
+@keyframes shake { 20% { transform: translateX(-8px); } 50% { transform: translateX(8px); } 80% { transform: translateX(-4px); } }
+@media (prefers-reduced-motion: reduce) { .quiz input.bad { animation: none; } }
 .bar { height: 2px; background: var(--line); border-radius: 2px; overflow: hidden; }
 .bar > i { display: block; height: 100%; width: 0; background: var(--accent); }
 
@@ -67,7 +76,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   background: none; border: 0; cursor: pointer; text-align: center;
   -webkit-tap-highlight-color: transparent; user-select: none;
 }
-.han { font-family: var(--font-han); font-weight: 500; font-size: clamp(6.5rem, 42vw, 14rem); line-height: 1.05; }
+.han { font-family: var(--font-han); font-weight: 500; font-size: clamp(4.5rem, min(42vw, 30vh), 14rem); line-height: 1.05; }
 .mean { font-size: clamp(1.7rem, 7vw, 2.4rem); font-weight: 500; transition: opacity 0.15s; }
 .mean.off { opacity: 0; }
 .hun { color: var(--fg); }
@@ -135,6 +144,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 <div class="app">
   <div class="top">
     <div class="chips" id="chips"></div>
+    <button class="testbtn" id="testBtn" type="button" aria-pressed="false">테스트</button>
     <button class="gear" id="openSheet" type="button"><i class="dot off" id="syncDot"></i>순서 설정</button>
   </div>
   <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
@@ -144,6 +154,11 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     <div class="mean" id="mean"><span class="hun" id="hun"></span><span class="eum" id="eum"></span></div>
     <div class="meta"><span class="badge" id="badge"></span><span id="note"></span></div>
   </button>
+
+  <form class="quiz" id="quiz" hidden autocomplete="off">
+    <input id="ans" type="text" placeholder="훈 음" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="훈과 음">
+    <button id="showAns" type="button">정답</button>
+  </form>
 
   <div class="foot">
     <div class="count" id="count"></div>
@@ -291,6 +306,7 @@ var order = {};
 var pos = 0;
 var hide = false;
 var revealed = true;
+var testMode = false, lastChar = null;
 var tab = '가';
 var armed = false;
 
@@ -382,7 +398,7 @@ function pull() {
 }
 
 function applyMeaning() {
-  $('mean').className = 'mean' + (hide && !revealed ? ' off' : '');
+  $('mean').className = 'mean' + ((hide || testMode) && !revealed ? ' off' : '');
 }
 
 function render() {
@@ -392,8 +408,10 @@ function render() {
   $('eum').textContent = d.s;
   $('badge').textContent = d.g;
   $('note').textContent = d.n || '';
-  revealed = !hide;
+  revealed = !(hide || testMode);
   applyMeaning();
+  if (testMode && lastChar !== d.c) { $('ans').value = ''; $('ans').classList.remove('bad'); }
+  lastChar = d.c;
   var html = '', start = 0;
   SOUNDS.forEach(function (s) {
     var len = order[s].length, on = pos >= start && pos < start + len;
@@ -401,6 +419,7 @@ function render() {
     start += len;
   });
   $('chips').innerHTML = html;
+  if (testMode && $('sheet').hidden && document.activeElement !== $('ans')) $('ans').focus({ preventScroll: true });
   var onChip = $('chips').querySelector('.on');
   if (onChip) $('chips').scrollLeft = onChip.offsetLeft - ($('chips').clientWidth - onChip.offsetWidth) / 2;
   $('count').textContent = (pos + 1) + ' / ' + n;
@@ -495,6 +514,7 @@ function gate(dir) {
 }
 
 function tap() {
+  if (testMode) return;
   if (hide && !revealed) { revealed = true; applyMeaning(); return; }
   if (!gate(1)) return;
   burst(1);
@@ -502,6 +522,7 @@ function tap() {
   save(); render(); pop();
 }
 function back() {
+  if (testMode) return;
   var n = seq().length;
   if (!gate(-1)) return;
   burst(-1);
@@ -557,9 +578,10 @@ function openSheet() {
   $('sheet').hidden = false;
   $('sheet').scrollTop = 0;
 }
-function closeSheet() { $('sheet').hidden = true; $('stage').focus(); }
+function closeSheet() { $('sheet').hidden = true; if (testMode) $('ans').focus(); else $('stage').focus(); }
 
 $('stage').addEventListener('click', function (e) {
+  if (testMode) { $('ans').focus(); return; }
   if (e.detail === 0) { tap(); return; }
   var r = this.getBoundingClientRect();
   if (e.clientX - r.left < r.width / 2) back(); else tap();
@@ -712,6 +734,7 @@ $('resetAll').addEventListener('click', function () {
 });
 
 document.addEventListener('keydown', function (e) {
+  if (testMode && $('sheet').hidden) return;
   if (!$('sheet').hidden) { if (e.key === 'Escape') closeSheet(); return; }
   if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { if (document.activeElement && document.activeElement.id === 'stage') return; e.preventDefault(); tap(); }
   else if (e.key === 'ArrowLeft') { e.preventDefault(); back(); }
@@ -722,6 +745,76 @@ render();
 setSync(syncOn ? 'busy' : 'off', syncOn ? '서버 확인 중...' : '동기화 꺼짐: 이 기기에만 저장됩니다');
 pull();
 document.addEventListener('visibilitychange', function () { if (!document.hidden) pull(); });
+
+/* ---------- 테스트 모드: 훈과 음을 직접 치면 맞는 순간 다음 글자로 ---------- */
+var dingEl = null, dingTimer = 0, dingCtx = null;
+function ding() {
+  try {
+    if (!dingEl) { dingEl = new Audio('ding.mp3'); dingEl.preload = 'auto'; dingEl.onerror = function () { dingEl = false; }; }
+    if (dingEl) {
+      clearTimeout(dingTimer);
+      dingEl.currentTime = 0;
+      var p = dingEl.play();
+      if (p && p.catch) p.catch(function () {});
+      var el = dingEl;
+      dingTimer = setTimeout(function () { try { el.pause(); } catch (e) {} }, 100);
+      return;
+    }
+    /* ding.mp3가 없을 때만 쓰는 대체음 */
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    dingCtx = dingCtx || new AC();
+    var o = dingCtx.createOscillator(), g = dingCtx.createGain();
+    o.type = 'sine'; o.frequency.value = 1320;
+    g.gain.setValueAtTime(0.25, dingCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, dingCtx.currentTime + 0.1);
+    o.connect(g); g.connect(dingCtx.destination);
+    o.start(); o.stop(dingCtx.currentTime + 0.1);
+  } catch (e) {}
+}
+function norm(t) { return String(t).normalize('NFC').replace(/\s+/g, ''); }
+/* 훈이 여럿(틈/겨를)이면 하나만 쳐도 맞음. 괄호(姓)는 있어도 없어도 맞음. */
+function answers(d) {
+  var out = [];
+  d.h.split('/').forEach(function (h) {
+    var plain = h.replace(/\(.*?\)/g, '');
+    [h, plain].forEach(function (x) { var k = norm(x + d.s); if (out.indexOf(k) < 0) out.push(k); });
+  });
+  return out;
+}
+function checkAns(final) {
+  var v = norm($('ans').value);
+  if (!v) return false;
+  var d = BY[seq()[pos]];
+  if (answers(d).indexOf(v) >= 0) {
+    ding();
+    burst(1);
+    pos = (pos + 1) % seq().length;
+    save(); render(); pop();
+    return true;
+  }
+  if (final) {
+    var el = $('ans');
+    el.classList.remove('bad'); void el.offsetWidth; el.classList.add('bad');
+  }
+  return false;
+}
+function setTest(on) {
+  testMode = on;
+  $('testBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
+  $('quiz').hidden = !on;
+  try { localStorage.setItem(KEY + '-test', on ? '1' : '0'); } catch (e) {}
+  lastChar = null;
+  render();
+  if (on) $('ans').focus({ preventScroll: true });
+}
+$('testBtn').addEventListener('click', function () { setTest(!testMode); });
+$('ans').addEventListener('input', function () { $('ans').classList.remove('bad'); checkAns(false); });
+$('quiz').addEventListener('submit', function (e) { e.preventDefault(); checkAns(true); });
+$('showAns').addEventListener('mousedown', function (e) { e.preventDefault(); });
+$('showAns').addEventListener('click', function () { revealed = true; applyMeaning(); $('ans').focus(); });
+try { if (localStorage.getItem(KEY + '-test') === '1') setTest(true); } catch (e) {}
+
 </script>
 
 </body>
