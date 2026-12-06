@@ -293,10 +293,34 @@ var DATA = [
   {s:'계',c:'系',h:'이어맬',g:'4급'},{s:'계',c:'繼',h:'이을',g:'4급'},{s:'계',c:'戒',h:'경계할',g:'4급'},
   {s:'계',c:'契',h:'맺을',g:'3급Ⅱ'},{s:'계',c:'桂',h:'계수나무',g:'3급Ⅱ'},{s:'계',c:'啓',h:'열',g:'3급Ⅱ'},
   {s:'계',c:'溪',h:'시내',g:'3급Ⅱ'},{s:'계',c:'械',h:'기계',g:'3급Ⅱ'},{s:'계',c:'繫',h:'맬',g:'3급'},
-  {s:'계',c:'癸',h:'북방/천간',g:'3급'},{s:'계',c:'悸',h:'두근거릴',g:'1급'}
+  {s:'계',c:'癸',h:'북방/천간',g:'3급'},{s:'계',c:'悸',h:'두근거릴',g:'1급'},
+  /* 고 */
+  {s:'고',c:'高',h:'높을',g:'6급Ⅱ'},{s:'고',c:'古',h:'예',g:'6급'},{s:'고',c:'苦',h:'쓸[味覺]',g:'6급'},
+  {s:'고',c:'告',h:'고할',g:'5급Ⅱ'},{s:'고',c:'考',h:'생각할',g:'5급'},{s:'고',c:'固',h:'굳을',g:'5급'},
+  {s:'고',c:'故',h:'연고',g:'4급Ⅱ'},{s:'고',c:'孤',h:'외로울',g:'4급'},{s:'고',c:'庫',h:'곳집',g:'4급'},
+  {s:'고',c:'姑',h:'시어미',g:'3급Ⅱ'},{s:'고',c:'稿',h:'원고/볏짚',g:'3급Ⅱ'},{s:'고',c:'鼓',h:'북',g:'3급Ⅱ'},
+  {s:'고',c:'顧',h:'돌아볼',g:'3급'},{s:'고',c:'枯',h:'마를',g:'3급'},{s:'고',c:'雇',h:'품팔',g:'2급'},
+  {s:'고',c:'皐',h:'언덕',g:'2급'},{s:'고',c:'敲',h:'두드릴',g:'1급'},{s:'고',c:'辜',h:'허물',g:'1급'},
+  {s:'고',c:'袴',h:'바지',g:'1급'},{s:'고',c:'拷',h:'칠',g:'1급'},{s:'고',c:'叩',h:'두드릴',g:'1급'},
+  {s:'고',c:'股',h:'넓적다리',g:'1급'},{s:'고',c:'呱',h:'울',g:'1급'},{s:'고',c:'膏',h:'기름',g:'1급'},
+  {s:'고',c:'痼',h:'고질',g:'1급'},{s:'고',c:'錮',h:'막을',g:'1급'},
+  /* 곡 */
+  {s:'곡',c:'曲',h:'굽을',g:'5급'},{s:'곡',c:'穀',h:'곡식',g:'4급'},{s:'곡',c:'哭',h:'울',g:'3급Ⅱ'},
+  {s:'곡',c:'谷',h:'골',g:'3급Ⅱ'},{s:'곡',c:'梏',h:'수갑',g:'1급'},{s:'곡',c:'鵠',h:'고니/과녁',g:'1급'},
+  /* 곤 */
+  {s:'곤',c:'困',h:'곤할',g:'4급'},{s:'곤',c:'坤',h:'따',g:'3급'},{s:'곤',c:'昆',h:'맏',g:'1급'},
+  {s:'곤',c:'棍',h:'몽둥이',g:'1급'},{s:'곤',c:'袞',h:'곤룡포',g:'1급'},
+  /* 골 */
+  {s:'골',c:'骨',h:'뼈',g:'4급'},{s:'골',c:'汨',h:'골몰할',g:'1급',n:'다른 음: 멱(물이름 멱)'},
+  /* 공 */
+  {s:'공',c:'工',h:'장인',g:'7급Ⅱ'},{s:'공',c:'空',h:'빌',g:'7급Ⅱ'},{s:'공',c:'公',h:'공평할',g:'6급Ⅱ'},
+  {s:'공',c:'共',h:'한가지',g:'6급Ⅱ'},{s:'공',c:'功',h:'공[勳]',g:'6급Ⅱ'},{s:'공',c:'孔',h:'구멍',g:'4급'},
+  {s:'공',c:'攻',h:'칠[擊]',g:'4급'},{s:'공',c:'貢',h:'바칠',g:'3급Ⅱ'},{s:'공',c:'供',h:'이바지할',g:'3급Ⅱ'},
+  {s:'공',c:'恐',h:'두려울',g:'3급Ⅱ'},{s:'공',c:'恭',h:'공손할',g:'3급Ⅱ'},{s:'공',c:'鞏',h:'굳을',g:'1급'},
+  {s:'공',c:'拱',h:'팔짱낄',g:'1급'}
 ];
 
-var SOUNDS = ['가','각','간','갈','감','갑','강','개','객','갱','거','건','걸','검','겁','게','격','견','결','겸','경','계'];
+var SOUNDS = ['가','각','간','갈','감','갑','강','개','객','갱','거','건','걸','검','겁','게','격','견','결','겸','경','계','고','곡','곤','골','공'];
 var RANK = {'8급':0,'7급Ⅱ':1,'7급':2,'6급Ⅱ':3,'6급':4,'5급Ⅱ':5,'5급':6,'4급Ⅱ':7,'4급':8,'3급Ⅱ':9,'3급':10,'2급':11,'1급':12};
 var KEY = 'hanja-gagakgan-v1';
 var BY = {};
@@ -306,7 +330,7 @@ var order = {};
 var pos = 0;
 var hide = false;
 var revealed = true;
-var testMode = false, lastChar = null;
+var testMode = false, lastChar = null, btnReveal = false;
 var tab = '가';
 var armed = false;
 
@@ -409,6 +433,7 @@ function render() {
   $('badge').textContent = d.g;
   $('note').textContent = d.n || '';
   revealed = !(hide || testMode);
+  btnReveal = false;
   applyMeaning();
   if (testMode && lastChar !== d.c) { $('ans').value = ''; $('ans').classList.remove('bad'); }
   lastChar = d.c;
@@ -837,7 +862,18 @@ function bindAns(el) {
 bindAns($('ans'));
 $('quiz').addEventListener('submit', function (e) { e.preventDefault(); checkAns(true); });
 $('showAns').addEventListener('mousedown', function (e) { e.preventDefault(); });
-$('showAns').addEventListener('click', function () { revealed = true; applyMeaning(); $('ans').focus(); });
+$('showAns').addEventListener('click', function () { revealed = true; btnReveal = true; applyMeaning(); $('ans').focus(); });
+/* 테스트 중 Tab을 누르고 있는 동안만 정답을 보여 줍니다. */
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Tab' || !testMode || !$('sheet').hidden) return;
+  e.preventDefault();
+  if (!revealed) { revealed = true; applyMeaning(); }
+});
+document.addEventListener('keyup', function (e) {
+  if (e.key !== 'Tab' || !testMode) return;
+  if (!btnReveal) { revealed = false; applyMeaning(); }
+});
+window.addEventListener('blur', function () { if (testMode && !btnReveal) { revealed = false; applyMeaning(); } });
 try { if (localStorage.getItem(KEY + '-test') === '1') setTest(true); } catch (e) {}
 
 </script>
