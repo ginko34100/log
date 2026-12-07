@@ -798,11 +798,11 @@ function ding() {
   } catch (e) {}
 }
 function norm(t) { return String(t).normalize('NFC').replace(/\s+/g, ''); }
-/* 훈이 여럿(틈/겨를)이면 하나만 쳐도 맞음. 괄호(姓)는 있어도 없어도 맞음. */
+/* 훈이 여럿(틈/겨를)이면 하나만 쳐도 맞음. 괄호 ( )와 [ ] 안의 한자는 치지 않아도 맞음: 다[總] → 다, 하(夏)왕이름 → 하왕이름 */
 function answers(d) {
   var out = [];
   d.h.split('/').forEach(function (h) {
-    var plain = h.replace(/\(.*?\)/g, '');
+    var plain = h.replace(/\(.*?\)|\[.*?\]/g, '');
     [h, plain].forEach(function (x) { var k = norm(x + d.s); if (out.indexOf(k) < 0) out.push(k); });
   });
   return out;
