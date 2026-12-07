@@ -807,22 +807,21 @@ function answers(d) {
   });
   return out;
 }
-/* 한글 입력기(PC)는 마지막 글자를 '조합 중'으로 들고 있어서, 값만 비우거나 곧바로 다시 포커스하면 다음 타자 때 그 글자가 다시 붙습니다.
-   맞힌 순간 입력창에서 포커스를 빼 조합을 확정시키고, 잠깐 뒤 입력창을 새것으로 바꿔 끼웁니다. */
-var ignoreUntil = 0;
+/* 한글 입력기(PC)는 마지막 글자를 '조합 중'으로 들고 있어서, 같은 입력창을 비우면 다음 타자 때 그 글자가 다시 붙습니다.
+   맞힌 순간 새 입력창을 바로(같은 순간에) 만들어 포커스를 옮기고, 옛 입력창은 보이지 않게 두었다가 치웁니다. 키 입력이 끊기는 틈이 없습니다. */
 function resetInput() {
   var old = $('ans');
-  ignoreUntil = Date.now() + 300;
-  old.blur();
-  setTimeout(function () {
-    var el = old.cloneNode(false);
-    el.value = '';
-    el.className = '';
-    old.parentNode.replaceChild(el, old);
-    ignoreUntil = 0;
-    bindAns(el);
-    el.focus({ preventScroll: true });
-  }, 60);
+  var el = old.cloneNode(false);
+  el.value = '';
+  el.className = '';
+  old.removeAttribute('id');
+  old.dead = true;
+  old.style.cssText = 'position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;';
+  old.setAttribute('tabindex', '-1');
+  old.parentNode.insertBefore(el, old);
+  bindAns(el);
+  el.focus({ preventScroll: true });
+  setTimeout(function () { if (old.parentNode) old.parentNode.removeChild(old); }, 400);
 }
 function checkAns(final) {
   var v = norm($('ans').value);
@@ -854,10 +853,9 @@ function setTest(on) {
 $('testBtn').addEventListener('click', function () { setTest(!testMode); });
 function bindAns(el) {
   el.addEventListener('input', function () {
-    if (Date.now() < ignoreUntil) { el.value = ''; return; }
+    if (el.dead) return;
     el.classList.remove('bad'); checkAns(false);
   });
-  el.addEventListener('compositionend', function () { if (Date.now() < ignoreUntil) el.value = ''; });
 }
 bindAns($('ans'));
 $('quiz').addEventListener('submit', function (e) { e.preventDefault(); checkAns(true); });
